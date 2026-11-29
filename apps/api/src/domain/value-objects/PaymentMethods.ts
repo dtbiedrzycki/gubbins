@@ -8,7 +8,7 @@ export interface ListHandle {
 }
 
 /** A list's handles as the owner typed them; blank means none. */
-export type ListHandles = { venmoHandle?: string | null; zelleHandle?: string | null };
+export type TypedHandles = { venmoHandle?: string | null; zelleHandle?: string | null };
 
 type StoredHandle = { id: string; handle: string } | null;
 
@@ -19,13 +19,13 @@ export class PaymentMethods {
   private constructor(readonly venmo: ListHandle | null, readonly zelle: ListHandle | null) {}
 
   /** The handles a new list starts with; a blank one means none, and each handle gets a new row id. */
-  static mint(raw: ListHandles, ids: { generateEntityId(): string }): PaymentMethods {
-    const mint = (method: PaymentMethod, value: string | null | undefined): ListHandle | null => {
+  static mint(raw: TypedHandles, ids: { generateEntityId(): string }): PaymentMethods {
+    const handleOf = (method: PaymentMethod, value: string | null | undefined): ListHandle | null => {
       if (!value?.trim()) return null;
       const payment = PaymentHandle.from(method, value); // checked before an id is spent on it
       return { id: UuidId.from(ids.generateEntityId()), payment };
     };
-    return new PaymentMethods(mint('venmo', raw.venmoHandle), mint('zelle', raw.zelleHandle));
+    return new PaymentMethods(handleOf('venmo', raw.venmoHandle), handleOf('zelle', raw.zelleHandle));
   }
 
   /** The list's stored rows, re-checked as they load. */
