@@ -55,7 +55,8 @@ place on erasure so every reference still resolves.
 - **Pledges reference shared, immutable handle rows, proven by a server
   signature** — rejected: it refuses made-up handles, but needs a signing
   key, signature expiry, row reuse when a handle changes back, a changed
-  guest contract and more PRs, to guard a note only the owner sees.
+  guest contract and more PRs, to refuse a guest-provided note whose
+  mismatch poses no known security risk (see Consequences).
 - **Keep every handle the list ever had** — rejected: it keeps data the
   owner thinks is gone. Only pledges keep a copy of an old handle.
 
@@ -63,8 +64,10 @@ place on erasure so every reference still resolves.
 
 - Erasure, when it is built, is one update on `owner_pii`; the gift details
   then show the method without the handle.
-- A hand-built request can record a handle that isn't the owner's. The
-  owner sees a handle they don't recognise, as with any false pledge.
+- The handle is guest-provided. A guest who sends one that isn't the
+  list's, through a hand-built API call, makes that choice themselves: the
+  owner sees a handle they don't recognise, as with any false pledge, and
+  there is no known risk to the owner or to the app's security.
 - A pledge is never refused because its handle is no longer the list's;
   the gift details flag it instead (ADR-045).
 - `wishlists.venmo_handle` and `zelle_handle` go, replaced by references to
