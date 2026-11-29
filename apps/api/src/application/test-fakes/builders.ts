@@ -2,17 +2,19 @@ import { Wishlist } from '../../domain/entities/Wishlist.js';
 import { Hold } from '../../domain/entities/Hold.js';
 import { Item } from '../../domain/entities/Item.js';
 import { SequentialTokenGenerator } from './SequentialTokenGenerator.js';
-import type { ListHandles } from '../../domain/value-objects/PaymentMethods.js';
+import type { TypedHandles } from '../../domain/value-objects/PaymentMethods.js';
 import type { ItemHeldEvent } from '../../domain/events/ItemHeldEvent.js';
 
 const DEFAULT_WISHLIST_ID = '11111111-1111-7111-8111-111111111111';
 const DEFAULT_ITEM_ID = '33333333-3333-7333-8333-333333333333';
 const DEFAULT_AS_OF = new Date('2026-01-01T00:00:00.000Z');
+// One generator for every build, so two lists in one database get different owner_pii row ids.
+const handleRowIds = new SequentialTokenGenerator();
 
 export class WishlistBuilder {
   private props = { id: DEFAULT_WISHLIST_ID, slug: 'abc123', title: 'Baby Shower', ownerToken: 'owner-tok', key: 'guest-key' };
   private itemProps: { id: string; title: string; quantity?: number }[] = [];
-  private handles: ListHandles = {};
+  private handles: TypedHandles = {};
   private purchased = 0;
   private instant = DEFAULT_AS_OF;
 
@@ -21,7 +23,7 @@ export class WishlistBuilder {
   withTitle(title: string): this { this.props.title = title; return this; }
   withOwnerToken(ownerToken: string): this { this.props.ownerToken = ownerToken; return this; }
   withKey(key: string): this { this.props.key = key; return this; }
-  withPaymentHandles(handles: ListHandles): this { this.handles = handles; return this; }
+  withPaymentHandles(handles: TypedHandles): this { this.handles = handles; return this; }
   /** The instant the built aggregate decides at, as a load would set it. */
   asOf(at: Date): this { this.instant = at; return this; }
   /**
@@ -36,7 +38,7 @@ export class WishlistBuilder {
 
   build(): Wishlist {
     if (this.itemProps.length === 0 && this.purchased !== 0) throw new Error('withPurchasedCount needs withItem');
-    const wishlist = Wishlist.create({ ...this.props, asOf: this.instant, ...this.handles }, new SequentialTokenGenerator());
+    const wishlist = Wishlist.create({ ...this.props, asOf: this.instant, ...this.handles }, handleRowIds);
     // New gifts go first, so add in reverse to leave the items in the order they were declared.
     for (const { id, title, quantity } of [...this.itemProps].reverse()) wishlist.addItem({ type: 'single', title, quantity }, { generateEntityId: () => id });
     const items = wishlist.items;
