@@ -77,7 +77,7 @@ describe('Wishlist.create', () => {
 
   it('trims a description\'s ends but keeps the line breaks inside it', () => {
     expect(Wishlist.create({ ...validProps, description: '\n 1 Main St\nApt 2 \n' }).description).toBe('1 Main St\nApt 2');
-    const wishlist = Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.none });
+    const wishlist = Wishlist.create(validProps);
     const item = wishlist.addItem({ type: 'single', title: 'Cot', description: ' a\nb ' }, { generateEntityId: () => ITEM_ID });
     expect(item.description).toBe('a\nb');
   });
@@ -318,6 +318,10 @@ describe('Wishlist group gifts', () => {
   const ids = { generateEntityId: () => ITEM_ID };
   it('refuses a group gift on a list with no payment method', () => {
     const wishlist = Wishlist.create(validProps);
+    expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
+  });
+  it('refuses a group gift on a list given only blank Venmo and Zelle handles', () => {
+    const wishlist = Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmoHandle: '  ', zelleHandle: '' }) });
     expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
   });
   it('accepts a group gift once the list has a payment method', () => {
