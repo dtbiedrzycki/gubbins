@@ -7,7 +7,7 @@ import type { ItemHeldEvent } from '../events/ItemHeldEvent.js';
 import type { ItemPurchasedEvent } from '../events/ItemPurchasedEvent.js';
 import { GuestKey } from '../value-objects/GuestKey.js';
 import { OwnerToken } from '../value-objects/OwnerToken.js';
-import { PaymentMethods, type ListHandles } from '../value-objects/PaymentMethods.js';
+import { PaymentMethods, type TypedHandles } from '../value-objects/PaymentMethods.js';
 import { Slug } from '../value-objects/Slug.js';
 import { UuidId } from '../value-objects/UuidId.js';
 import type { Contribution } from './Contribution.js';
@@ -122,8 +122,8 @@ export class Wishlist {
    * caller passing a handle must pass the generator.
    */
   static create(props: NewListProps): Wishlist;
-  static create(props: NewListProps & ListHandles, ids: { generateEntityId(): string }): Wishlist;
-  static create(props: NewListProps & ListHandles, ids?: { generateEntityId(): string }): Wishlist {
+  static create(props: NewListProps & TypedHandles, ids: { generateEntityId(): string }): Wishlist;
+  static create(props: NewListProps & TypedHandles, ids?: { generateEntityId(): string }): Wishlist {
     return new Wishlist(
       UuidId.from(props.id), Slug.from(props.slug), props.title.trim(),
       OwnerToken.from(props.ownerToken), GuestKey.from(props.key), 1, new Date(props.asOf.getTime()),
