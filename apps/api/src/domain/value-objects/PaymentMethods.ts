@@ -1,8 +1,8 @@
 import { PaymentHandle, type PaymentMethod } from './PaymentHandle.js';
 
-// A blank handle means the owner gave none for that method.
+// null or absent means the owner gave no handle for that method; PaymentHandle refuses a blank one.
 const handleOf = (raw: string | null | undefined, method: PaymentMethod): string | null =>
-  raw?.trim() ? PaymentHandle.from(method, raw).handle : null;
+  raw == null ? null : PaymentHandle.from(method, raw).handle;
 
 /** How guests can pay for a group gift. Handles are normalized once, here. */
 export class PaymentMethods {
