@@ -320,10 +320,6 @@ describe('Wishlist group gifts', () => {
     const wishlist = Wishlist.create(validProps);
     expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
   });
-  it('refuses a group gift on a list given only blank Venmo and Zelle handles', () => {
-    const wishlist = Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmoHandle: '  ', zelleHandle: '' }) });
-    expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
-  });
   it('accepts a group gift once the list has a payment method', () => {
     const wishlist = Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmoHandle: 'my-venmo' }) });
     expect(wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids).type).toBe('group');

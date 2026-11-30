@@ -12,6 +12,11 @@ describe('createListRequestSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('accepts null for the Venmo and Zelle handles', () => {
+    const result = createListRequestSchema.safeParse({ listTitle: 'Baby Shower', key: 'abacus-abdomen-able', venmoHandle: null, zelleHandle: null });
+    expect(result.success).toBe(true);
+  });
+
   it('passes the list description through', () => {
     const request = createListRequestSchema.parse({ listTitle: 'Baby Shower', listDescription: 'Due in May', key: 'abacus-abdomen-able' });
     expect(request.listDescription).toBe('Due in May');
