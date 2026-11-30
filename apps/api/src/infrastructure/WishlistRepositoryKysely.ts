@@ -130,7 +130,7 @@ export class WishlistRepositoryKysely implements WishlistRepository {
     return Wishlist.reconstitute({
       id: row.id, slug: row.slug, title: row.title,
       ownerToken: row.owner_token, key: row.key, keyGen: row.key_gen, asOf: now, description: row.description, theme: row.theme,
-      paymentMethods: PaymentMethods.reconstitute({ venmo: rowOf(row.venmo_owner_pii_ref), zelle: rowOf(row.zelle_owner_pii_ref) }),
+      paymentMethods: PaymentMethods.from({ venmo: rowOf(row.venmo_owner_pii_ref), zelle: rowOf(row.zelle_owner_pii_ref) }),
       items,
     });
   }
