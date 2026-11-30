@@ -29,7 +29,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   for (const list of lists) {
     for (const [method, handle] of [['venmo', list.venmo_handle], ['zelle', list.zelle_handle]] as const) {
       if (handle === null) continue;
-      const id = uuidv7(); // ADR-0076; the domain mints these for new lists
+      const id = uuidv7(); // ADR-0076; new lists get theirs from CreateList
       await sql`insert into owner_pii (id, wishlist_id, method, handle, redacted_at, created_at) values (${id}, ${list.id}, ${method}, ${handle}, null, ${createdAt})`.execute(db);
       await sql`update wishlists set ${sql.ref(`${method}_owner_pii_ref`)} = ${id} where id = ${list.id}`.execute(db);
     }
