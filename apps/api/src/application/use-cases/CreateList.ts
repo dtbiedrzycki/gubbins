@@ -3,7 +3,7 @@ import type { UnitOfWork } from '../ports/UnitOfWork.js';
 import type { TokenGenerator } from '../ports/TokenGenerator.js';
 import type { Clock } from '../ports/Clock.js';
 import type { SecretComparer } from '../ports/SecretComparer.js';
-import { PaymentMethods, type HandleProps } from '../../domain/value-objects/PaymentMethods.js';
+import { PaymentMethods } from '../../domain/value-objects/PaymentMethods.js';
 import { DomainValidationError, InvalidCreateSecretError } from '../../domain/errors.js';
 
 export interface CreateListInput {
@@ -61,7 +61,7 @@ export class CreateList {
   }
 
   /** A typed handle with a new id for the row that will store it; null or absent means none. */
-  private newHandleRow(handle: string | null | undefined): HandleProps {
+  private newHandleRow(handle: string | null | undefined) {
     return handle == null ? null : { id: this.tokenGenerator.generateEntityId(), handle };
   }
 }
