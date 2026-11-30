@@ -93,6 +93,16 @@ describe('CreateList', () => {
     expect(persisted?.paymentMethods.zelle).toBeNull();
   });
 
+  it('stores a Zelle handle alone when Venmo is sent null', async () => {
+    const { useCase, wishlists } = makeUseCase();
+
+    await useCase.execute({ listTitle: 'L', createSecret: 'right', venmoHandle: null, zelleHandle: 'me@example.com', key: 'guest-key-1' });
+
+    const persisted = await wishlists.findBySlug('slug-1', NOW);
+    expect(persisted?.paymentMethods.zelleHandle).toBe('me@example.com');
+    expect(persisted?.paymentMethods.venmo).toBeNull();
+  });
+
   it('stores the list description given at creation', async () => {
     const { useCase, wishlists } = makeUseCase();
 
