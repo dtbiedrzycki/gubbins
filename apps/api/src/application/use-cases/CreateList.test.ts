@@ -75,6 +75,14 @@ describe('CreateList', () => {
     expect(persisted?.paymentMethods.zelle?.id.value).toBe('00000000-0000-7000-8000-000000000003');
   });
 
+  it('creates no handle for a method sent null', async () => {
+    const { useCase, wishlists } = makeUseCase();
+
+    await useCase.execute({ listTitle: 'L', createSecret: 'right', venmoHandle: null, zelleHandle: null, key: 'guest-key-1' });
+
+    expect((await wishlists.findBySlug('slug-1', NOW))?.paymentMethods.isEmpty()).toBe(true);
+  });
+
   it('stores the list description given at creation', async () => {
     const { useCase, wishlists } = makeUseCase();
 
@@ -83,10 +91,10 @@ describe('CreateList', () => {
     expect((await wishlists.findBySlug('slug-1', NOW))?.description).toBe('Ship to 1 Main St');
   });
 
-  it('persists nothing when a handle is refused', async () => {
+  it('refuses a blank Venmo handle instead of creating the list without one, persisting nothing', async () => {
     const { useCase, wishlists } = makeUseCase();
 
-    await expect(useCase.execute({ listTitle: 'L', createSecret: 'right', zelleHandle: 'not a handle', key: 'guest-key-1' })).rejects.toThrow(DomainValidationError);
+    await expect(useCase.execute({ listTitle: 'L', createSecret: 'right', venmoHandle: '  ', key: 'guest-key-1' })).rejects.toThrow(DomainValidationError);
     expect(await wishlists.findBySlug('slug-1', NOW)).toBeNull();
   });
 });

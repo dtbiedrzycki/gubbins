@@ -8,7 +8,7 @@ export interface ListHandle {
 }
 
 /** A handle with the id of the row that stores it; null means none for that method. */
-type HandleProps = { id: string; handle: string } | null;
+export type HandleProps = { id: string; handle: string } | null;
 
 /** How guests can pay for a group gift: the list's current Venmo and Zelle handles. */
 export class PaymentMethods {

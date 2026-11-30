@@ -10,7 +10,7 @@ const DEFAULT_ITEM_ID = '33333333-3333-7333-8333-333333333333';
 const DEFAULT_AS_OF = new Date('2026-01-01T00:00:00.000Z');
 // One generator for every build, so two lists in one database get different owner_pii row ids.
 const handleRowIds = new SequentialTokenGenerator();
-const withRowId = (handle: string | undefined) => (handle === undefined ? null : { id: handleRowIds.generateEntityId(), handle });
+const newHandleRow = (handle: string | undefined) => (handle === undefined ? null : { id: handleRowIds.generateEntityId(), handle });
 
 export class WishlistBuilder {
   private props = { id: DEFAULT_WISHLIST_ID, slug: 'abc123', title: 'Baby Shower', ownerToken: 'owner-tok', key: 'guest-key' };
@@ -25,7 +25,7 @@ export class WishlistBuilder {
   withOwnerToken(ownerToken: string): this { this.props.ownerToken = ownerToken; return this; }
   withKey(key: string): this { this.props.key = key; return this; }
   withPaymentHandles(handles: { venmoHandle?: string; zelleHandle?: string }): this {
-    this.paymentMethods = PaymentMethods.from({ venmo: withRowId(handles.venmoHandle), zelle: withRowId(handles.zelleHandle) });
+    this.paymentMethods = PaymentMethods.from({ venmo: newHandleRow(handles.venmoHandle), zelle: newHandleRow(handles.zelleHandle) });
     return this;
   }
   /** The instant the built aggregate decides at, as a load would set it. */

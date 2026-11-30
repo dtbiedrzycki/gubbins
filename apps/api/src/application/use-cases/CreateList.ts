@@ -3,7 +3,7 @@ import type { UnitOfWork } from '../ports/UnitOfWork.js';
 import type { TokenGenerator } from '../ports/TokenGenerator.js';
 import type { Clock } from '../ports/Clock.js';
 import type { SecretComparer } from '../ports/SecretComparer.js';
-import { PaymentMethods } from '../../domain/value-objects/PaymentMethods.js';
+import { PaymentMethods, type HandleProps } from '../../domain/value-objects/PaymentMethods.js';
 import { DomainValidationError, InvalidCreateSecretError } from '../../domain/errors.js';
 
 export interface CreateListInput {
@@ -48,7 +48,7 @@ export class CreateList {
         ownerToken: this.tokenGenerator.generateOwnerToken(),
         key: chosenKey,
         asOf: this.clock.now(),
-        paymentMethods: PaymentMethods.from({ venmo: this.withNewId(input.venmoHandle), zelle: this.withNewId(input.zelleHandle) }),
+        paymentMethods: PaymentMethods.from({ venmo: this.newHandleRow(input.venmoHandle), zelle: this.newHandleRow(input.zelleHandle) }),
       });
       await ctx.wishlists.insert(wishlist);
 
@@ -61,7 +61,7 @@ export class CreateList {
   }
 
   /** A typed handle with a new id for the row that will store it; null or absent means none. */
-  private withNewId(handle: string | null | undefined): { id: string; handle: string } | null {
+  private newHandleRow(handle: string | null | undefined): HandleProps {
     return handle == null ? null : { id: this.tokenGenerator.generateEntityId(), handle };
   }
 }
