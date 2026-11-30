@@ -60,10 +60,12 @@
                     "type": "string"
                   },
                   "venmoHandle": {
+                    "nullable": true,
                     "type": "string",
                     "maxLength": 254
                   },
                   "zelleHandle": {
+                    "nullable": true,
                     "type": "string",
                     "maxLength": 254
                   }

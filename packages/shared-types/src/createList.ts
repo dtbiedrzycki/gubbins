@@ -8,8 +8,9 @@ export const createListRequestSchema = z.object({
   listDescription: z.string().optional(),
   createSecret: z.string().optional(),
   key: z.string(),
-  venmoHandle: paymentHandleTextSchema.optional(),
-  zelleHandle: paymentHandleTextSchema.optional(),
+  // null or a missing field means the owner gave no handle for that method.
+  venmoHandle: paymentHandleTextSchema.nullable().optional(),
+  zelleHandle: paymentHandleTextSchema.nullable().optional(),
 });
 export type CreateListRequest = z.infer<typeof createListRequestSchema>;
 
