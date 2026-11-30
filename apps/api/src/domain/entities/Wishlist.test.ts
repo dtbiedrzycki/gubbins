@@ -320,6 +320,10 @@ describe('Wishlist group gifts', () => {
     const wishlist = Wishlist.create(validProps);
     expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
   });
+  it('refuses payment handles passed without an id generator', () => {
+    const props: Parameters<typeof Wishlist.create>[0] = { ...validProps, ...{ venmoHandle: 'my-venmo' } };
+    expect(() => Wishlist.create(props)).toThrow(/id generator/);
+  });
   it('accepts a group gift once the list has a payment method', () => {
     const wishlist = Wishlist.create({ ...validProps, venmoHandle: 'my-venmo' }, { generateEntityId: () => VENMO_ROW });
     expect(wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids).type).toBe('group');
