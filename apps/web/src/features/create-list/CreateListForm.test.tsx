@@ -79,6 +79,23 @@ describe('CreateListForm', () => {
     });
   });
 
+  it('sends null for a payment handle left empty or only spaces', async () => {
+    let body: unknown;
+    server.use(http.post('/api/lists', async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json({ slug: 'abc123', ownerToken: 'o', key: 'k' } satisfies CreateListResponse, { status: 201 });
+    }));
+    const user = userEvent.setup();
+    renderWithQueryClient(<CreateListForm />);
+    await screen.findByText('maple-lantern-otter');
+    await user.type(screen.getByLabelText('List title'), 'Baby Shower');
+    await user.type(screen.getByLabelText('Create secret'), 'the-secret');
+    await user.type(screen.getByLabelText('Venmo username'), '  ');
+    await user.click(screen.getByRole('button', { name: 'Create list' }));
+    await screen.findByTestId('guest-link');
+    expect(body).toMatchObject({ venmoHandle: null, zelleHandle: null });
+  });
+
   it('limits the list title to 120 characters, the Venmo username to 31 and the Zelle handle to 254', () => {
     renderWithQueryClient(<CreateListForm />);
     expect(screen.getByLabelText('List title')).toHaveAttribute('maxlength', '120');

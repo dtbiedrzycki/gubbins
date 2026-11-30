@@ -16,6 +16,9 @@ import { cleanDescription, Item, type ItemEdit, type ItemStatus } from './Item.j
 
 const WISHLIST_DESCRIPTION_MAX = 2000; // room for an address and delivery notes; bounds stored input
 
+// The overload without a generator takes no handles, so a handle reaching it is a caller's bug, not "no handle".
+const NO_HANDLE_IDS = { generateEntityId(): string { throw new Error('Wishlist.create needs an id generator for payment handles'); } };
+
 type NewListProps = { id: string; slug: string; title: string; ownerToken: string; key: string; asOf: Date; description?: string | null };
 
 /** The looks a list can have. */
@@ -127,7 +130,7 @@ export class Wishlist {
     return new Wishlist(
       UuidId.from(props.id), Slug.from(props.slug), props.title.trim(),
       OwnerToken.from(props.ownerToken), GuestKey.from(props.key), 1, new Date(props.asOf.getTime()),
-      ids ? PaymentMethods.mint(props, ids) : PaymentMethods.none,
+      PaymentMethods.mint(props, ids ?? NO_HANDLE_IDS),
       cleanDescription(props.description), 'storybook',
     );
   }

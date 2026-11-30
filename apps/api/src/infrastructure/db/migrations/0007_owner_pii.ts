@@ -24,6 +24,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   const lists = (await sql<{ id: string; venmo_handle: string | null; zelle_handle: string | null }>`
     select id, venmo_handle, zelle_handle from wishlists where venmo_handle is not null or zelle_handle is not null`.execute(db)).rows;
+  // The old columns kept no time a handle was given, so copied rows are stamped with the migration's time.
   const createdAt = new Date().toISOString();
   for (const list of lists) {
     for (const [method, handle] of [['venmo', list.venmo_handle], ['zelle', list.zelle_handle]] as const) {
