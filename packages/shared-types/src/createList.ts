@@ -6,8 +6,9 @@ export const createListRequestSchema = z.object({
   createSecret: z.string().optional(),
   key: z.string(),
   // Capped tightly here: the domain checks only a handle's format, and its email pattern is slow on long input.
-  venmoHandle: z.string().max(254).optional(),
-  zelleHandle: z.string().max(254).optional(),
+  // null or a missing field means the owner gave no handle for that method.
+  venmoHandle: z.string().max(254).nullable().optional(),
+  zelleHandle: z.string().max(254).nullable().optional(),
 });
 export type CreateListRequest = z.infer<typeof createListRequestSchema>;
 
