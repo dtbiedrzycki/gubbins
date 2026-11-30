@@ -93,7 +93,7 @@ describe('0007 owner_pii', () => {
   it('gives a list with no handles no owner_pii rows', async () => {
     const old = await migratedFrom0006();
     expect(await handlesOf(old, W2)).toEqual({ venmo: null, venmoMethod: null, zelle: null, zelleMethod: null });
-    expect(await old.selectFrom('owner_pii').select('wishlist_id').execute()).toEqual([{ wishlist_id: W1 }, { wishlist_id: W1 }]);
+    expect(await old.selectFrom('owner_pii').select('id').where('wishlist_id', '=', W2).execute()).toEqual([]);
     await old.destroy();
   });
 

@@ -38,7 +38,7 @@ export function CreateListForm() {
     const listDescription = description.trim();
     mutate({
       listTitle: listTitle.trim(), key: suggestedKey, createSecret: createSecret.trim(),
-      venmoHandle: venmoHandle.trim(), zelleHandle: zelleHandle.trim(),
+      venmoHandle: venmoHandle.trim() || null, zelleHandle: zelleHandle.trim() || null,
       ...(listDescription && { listDescription }),
     });
   }

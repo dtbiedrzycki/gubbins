@@ -322,8 +322,8 @@ export interface operations {
                     listDescription?: string;
                     createSecret?: string;
                     key: string;
-                    venmoHandle?: string;
-                    zelleHandle?: string;
+                    venmoHandle?: string | null;
+                    zelleHandle?: string | null;
                 };
             };
         };
