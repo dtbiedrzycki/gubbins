@@ -51,6 +51,11 @@ function asks(hold: Hold, options: Parameters<typeof loaded>[0] = {}) {
 }
 
 describe('Wishlist.create', () => {
+  it('refuses payment handles passed without an id generator', () => {
+    // A variable, unlike a literal, gets past the no-generator overload, as a typed caller's would.
+    const props = { ...validProps, venmoHandle: 'my-venmo' };
+    expect(() => Wishlist.create(props)).toThrow(/id generator/);
+  });
   it('creates a wishlist with keyGen starting at 1', () => {
     const wishlist = Wishlist.create(validProps);
     expect(wishlist.id.value).toBe(WISHLIST_ID);
@@ -319,10 +324,6 @@ describe('Wishlist group gifts', () => {
   it('refuses a group gift on a list with no payment method', () => {
     const wishlist = Wishlist.create(validProps);
     expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
-  });
-  it('refuses payment handles passed without an id generator', () => {
-    const props: Parameters<typeof Wishlist.create>[0] = { ...validProps, ...{ venmoHandle: 'my-venmo' } };
-    expect(() => Wishlist.create(props)).toThrow(/id generator/);
   });
   it('accepts a group gift once the list has a payment method', () => {
     const wishlist = Wishlist.create({ ...validProps, venmoHandle: 'my-venmo' }, { generateEntityId: () => VENMO_ROW });
