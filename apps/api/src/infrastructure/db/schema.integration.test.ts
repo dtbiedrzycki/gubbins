@@ -97,7 +97,7 @@ describe('0007 owner_pii', () => {
     await old.destroy();
   });
 
-  it("keeps no copy of a list's handles on wishlists", async () => {
+  it('drops the Venmo and Zelle handle columns from wishlists', async () => {
     const old = await migratedFrom0006();
     const columns = (await sql<{ name: string }>`select name from pragma_table_info('wishlists')`.execute(old)).rows.map((r) => r.name);
     expect(columns.filter((name) => name.endsWith('_handle'))).toEqual([]);
