@@ -67,14 +67,18 @@ describe('0006 guest_pii_ref', () => {
 
 describe('0007 owner_pii', () => {
   const W2 = '22222222-2222-7222-8222-222222222222';
-  /** A database at 0006 holding list W1 with both handles and W2 with neither, migrated to the latest. */
+  const VENMO_ONLY = '44444444-4444-7444-8444-444444444444';
+  const ZELLE_ONLY = '66666666-6666-7666-8666-666666666666';
+  const W1_CREATED = '2025-06-01T12:00:00.000Z';
+  /** A database at 0006 holding list W1 with both handles, W2 with neither and one list with each handle alone, migrated to the latest. */
   async function migratedFrom0006() {
     const old = createDb(':memory:');
     const upTo0006 = Object.fromEntries(Object.entries(migrations).filter(([name]) => name < '0007'));
     await runMigrations(old as unknown as Kysely<unknown>, upTo0006);
     // Raw SQL: the typed schema no longer has these columns.
     await sql`insert into wishlists (id, slug, title, owner_token, key, key_gen, created_at, venmo_handle, zelle_handle)
-      values (${W1}, 's1', 't', 'o', 'k', 1, ${NOW}, 'my-venmo', 'me@example.com'), (${W2}, 's2', 't', 'o', 'k', 1, ${NOW}, null, null)`.execute(old);
+      values (${W1}, 's1', 't', 'o', 'k', 1, ${W1_CREATED}, 'my-venmo', 'me@example.com'), (${W2}, 's2', 't', 'o', 'k', 1, ${NOW}, null, null),
+        (${VENMO_ONLY}, 's3', 't', 'o', 'k', 1, ${NOW}, 'only-venmo', null), (${ZELLE_ONLY}, 's4', 't', 'o', 'k', 1, ${NOW}, null, 'only@example.com')`.execute(old);
     await migrateToLatest(old);
     return old;
   }
@@ -87,6 +91,27 @@ describe('0007 owner_pii', () => {
   it("moves each list's Venmo and Zelle handles into owner_pii rows the list references", async () => {
     const old = await migratedFrom0006();
     expect(await handlesOf(old, W1)).toEqual({ venmo: 'my-venmo', venmoMethod: 'venmo', zelle: 'me@example.com', zelleMethod: 'zelle' });
+    await old.destroy();
+  });
+
+  it("stamps each copied handle with its list's creation time", async () => {
+    const old = await migratedFrom0006();
+    expect(await old.selectFrom('owner_pii').select('created_at').where('wishlist_id', '=', W1).execute())
+      .toEqual([{ created_at: W1_CREATED }, { created_at: W1_CREATED }]);
+    await old.destroy();
+  });
+
+  it('moves a Venmo handle alone into one row, leaving the list with no Zelle row', async () => {
+    const old = await migratedFrom0006();
+    expect(await handlesOf(old, VENMO_ONLY)).toEqual({ venmo: 'only-venmo', venmoMethod: 'venmo', zelle: null, zelleMethod: null });
+    expect(await old.selectFrom('owner_pii').select('method').where('wishlist_id', '=', VENMO_ONLY).execute()).toEqual([{ method: 'venmo' }]);
+    await old.destroy();
+  });
+
+  it('moves a Zelle handle alone into one row, leaving the list with no Venmo row', async () => {
+    const old = await migratedFrom0006();
+    expect(await handlesOf(old, ZELLE_ONLY)).toEqual({ venmo: null, venmoMethod: null, zelle: 'only@example.com', zelleMethod: 'zelle' });
+    expect(await old.selectFrom('owner_pii').select('method').where('wishlist_id', '=', ZELLE_ONLY).execute()).toEqual([{ method: 'zelle' }]);
     await old.destroy();
   });
 

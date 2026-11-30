@@ -1,5 +1,5 @@
 import { sql, type Kysely } from 'kysely';
-import { v7 as uuidv7 } from 'uuid';
+import { TokenGeneratorCrypto } from '../../TokenGeneratorCrypto.js';
 
 /**
  * Owner payment handles are owner PII, one `owner_pii` row per record
@@ -22,15 +22,16 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`alter table wishlists add column zelle_owner_pii_ref text references owner_pii(id)`.execute(db);
   await sql`alter table contributions add column owner_pii_ref text references owner_pii(id)`.execute(db);
 
-  const lists = (await sql<{ id: string; venmo_handle: string | null; zelle_handle: string | null }>`
-    select id, venmo_handle, zelle_handle from wishlists where venmo_handle is not null or zelle_handle is not null`.execute(db)).rows;
-  // The old columns kept no time a handle was given, so copied rows are stamped with the migration's time.
-  const createdAt = new Date().toISOString();
+  const lists = (await sql<{ id: string; venmo_handle: string | null; zelle_handle: string | null; created_at: string }>`
+    select id, venmo_handle, zelle_handle, created_at from wishlists where venmo_handle is not null or zelle_handle is not null`.execute(db)).rows;
+  // The same id generator CreateList uses, so copied rows get UUIDv7 ids like new ones (ADR-0076).
+  const ids = new TokenGeneratorCrypto();
   for (const list of lists) {
     for (const [method, handle] of [['venmo', list.venmo_handle], ['zelle', list.zelle_handle]] as const) {
       if (handle === null) continue;
-      const id = uuidv7(); // ADR-0076; new lists get theirs from CreateList
-      await sql`insert into owner_pii (id, wishlist_id, method, handle, redacted_at, created_at) values (${id}, ${list.id}, ${method}, ${handle}, null, ${createdAt})`.execute(db);
+      const id = ids.generateEntityId();
+      // Handles could only be given when the list was created, so its creation time is when each was given.
+      await sql`insert into owner_pii (id, wishlist_id, method, handle, redacted_at, created_at) values (${id}, ${list.id}, ${method}, ${handle}, null, ${list.created_at})`.execute(db);
       await sql`update wishlists set ${sql.ref(`${method}_owner_pii_ref`)} = ${id} where id = ${list.id}`.execute(db);
     }
   }
