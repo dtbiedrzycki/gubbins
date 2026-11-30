@@ -62,7 +62,7 @@ describe('CreateList', () => {
     await expect(useCase.execute({ listTitle: 'L', createSecret: candidate, key: 'guest-key-1' })).rejects.toThrow(InvalidCreateSecretError);
   });
 
-  it('stores the payment handles given at creation', async () => {
+  it('stores each payment handle given at creation under a new id', async () => {
     const { useCase, wishlists } = makeUseCase();
 
     await useCase.execute({ listTitle: 'L', createSecret: 'right', venmoHandle: 'my-venmo', zelleHandle: 'me@example.com', key: 'guest-key-1' });
@@ -70,6 +70,9 @@ describe('CreateList', () => {
     const persisted = await wishlists.findBySlug('slug-1', NOW);
     expect(persisted?.paymentMethods.venmoHandle).toBe('my-venmo');
     expect(persisted?.paymentMethods.zelleHandle).toBe('me@example.com');
+    // The list takes the first id, so the handles take the next two.
+    expect(persisted?.paymentMethods.venmo?.id.value).toBe('00000000-0000-7000-8000-000000000002');
+    expect(persisted?.paymentMethods.zelle?.id.value).toBe('00000000-0000-7000-8000-000000000003');
   });
 
   it('stores the list description given at creation', async () => {

@@ -7,10 +7,8 @@ export interface ListHandle {
   readonly payment: PaymentHandle;
 }
 
-/** A list's handles as the owner typed them; null or absent means none. */
-export type TypedHandles = { venmoHandle?: string | null; zelleHandle?: string | null };
-
-type StoredHandle = { id: string; handle: string } | null;
+/** A handle with the id of the row that stores it; null means none for that method. */
+type HandleProps = { id: string; handle: string } | null;
 
 /** How guests can pay for a group gift: the list's current Venmo and Zelle handles. */
 export class PaymentMethods {
@@ -18,21 +16,11 @@ export class PaymentMethods {
 
   private constructor(readonly venmo: ListHandle | null, readonly zelle: ListHandle | null) {}
 
-  /** The handles a new list starts with; null or absent means none, a blank one is refused, and each handle gets a new row id. */
-  static mint(raw: TypedHandles, ids: { generateEntityId(): string }): PaymentMethods {
-    const handleOf = (method: PaymentMethod, value: string | null | undefined): ListHandle | null => {
-      if (value == null) return null;
-      const payment = PaymentHandle.from(method, value); // checked before an id is spent on it
-      return { id: UuidId.from(ids.generateEntityId()), payment };
-    };
-    return new PaymentMethods(handleOf('venmo', raw.venmoHandle), handleOf('zelle', raw.zelleHandle));
-  }
-
-  /** The list's stored rows, re-checked as they load. */
-  static reconstitute(rows: { venmo: StoredHandle; zelle: StoredHandle }): PaymentMethods {
-    const load = (method: PaymentMethod, row: StoredHandle): ListHandle | null =>
-      row && { id: UuidId.from(row.id), payment: PaymentHandle.from(method, row.handle) };
-    return new PaymentMethods(load('venmo', rows.venmo), load('zelle', rows.zelle));
+  /** The list's handles, new or stored; a blank or badly formed one is refused. */
+  static from(props: { venmo: HandleProps; zelle: HandleProps }): PaymentMethods {
+    const handleOf = (method: PaymentMethod, given: HandleProps): ListHandle | null =>
+      given && { id: UuidId.from(given.id), payment: PaymentHandle.from(method, given.handle) };
+    return new PaymentMethods(handleOf('venmo', props.venmo), handleOf('zelle', props.zelle));
   }
 
   get venmoHandle(): string | null {
