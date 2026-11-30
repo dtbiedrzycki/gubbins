@@ -79,7 +79,7 @@ describe('CreateListForm', () => {
     });
   });
 
-  it('sends null for a payment handle left empty', async () => {
+  it('sends null for a payment handle left empty or only spaces', async () => {
     let body: unknown;
     server.use(http.post('/api/lists', async ({ request }) => {
       body = await request.json();
