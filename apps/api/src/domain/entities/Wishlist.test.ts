@@ -327,6 +327,27 @@ describe('Wishlist group gifts', () => {
   });
 });
 
+describe('Wishlist.changePaymentMethods', () => {
+  const ids = { generateEntityId: () => ITEM_ID };
+  const withVenmo = () => Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmo: { id: VENMO_ROW, handle: 'my-venmo' }, zelle: null }) });
+
+  it('refuses to clear both handles while the list has a group gift, and the old handles stay', () => {
+    const wishlist = withVenmo();
+    wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids);
+
+    expect(() => wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, ids)).toThrow(NoPaymentMethodError);
+    expect(wishlist.paymentMethods.venmoHandle).toBe('my-venmo');
+  });
+  it('lets an owner clear both handles on a list without a group gift', () => {
+    const wishlist = withVenmo();
+    wishlist.addItem({ type: 'single', title: 'Crib' }, ids);
+
+    wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, ids);
+
+    expect(wishlist.paymentMethods.isEmpty()).toBe(true);
+  });
+});
+
 describe('Wishlist.getItem', () => {
   it('returns the attached item when the id matches', () => {
     const wishlist = loaded();

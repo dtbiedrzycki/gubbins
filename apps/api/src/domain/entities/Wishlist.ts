@@ -49,6 +49,7 @@ export class Wishlist {
   private _title: string;
   private _description: string | null;
   private _theme: ListTheme;
+  private _paymentMethods: PaymentMethods;
 
   /**
    * Enforces the aggregate's own invariants, so neither `create` nor
@@ -64,7 +65,7 @@ export class Wishlist {
     readonly key: GuestKey,
     readonly keyGen: number,
     private readonly asOf: Date,
-    readonly paymentMethods: PaymentMethods = PaymentMethods.none,
+    paymentMethods: PaymentMethods = PaymentMethods.none,
     description: string | null,
     theme: string,
   ) {
@@ -72,6 +73,7 @@ export class Wishlist {
     this._title = title;
     this._description = description;
     this._theme = Wishlist.checkTheme(theme);
+    this._paymentMethods = paymentMethods;
   }
 
   private static checkTheme(theme: string): ListTheme {
@@ -98,6 +100,22 @@ export class Wishlist {
 
   get theme(): ListTheme {
     return this._theme;
+  }
+
+  get paymentMethods(): PaymentMethods {
+    return this._paymentMethods;
+  }
+
+  /** Guests pay for a group gift by the list's handles, so a list with one must keep at least one. */
+  private checkPayable(paymentMethods: PaymentMethods, hasGroupGift: boolean): void {
+    if (hasGroupGift && paymentMethods.isEmpty()) throw new NoPaymentMethodError();
+  }
+
+  /** Replaces the list's handles; a blank one is cleared, and a refused change leaves the old handles. */
+  changePaymentMethods(raw: { venmoHandle: string | null; zelleHandle: string | null }, ids: { generateEntityId(): string }): void {
+    const changed = this._paymentMethods.change(raw, ids);
+    this.checkPayable(changed, this._items.some((item) => item.type === 'group'));
+    this._paymentMethods = changed;
   }
 
   /** Changes the list's style; an unknown one is refused and the old style kept. */
@@ -163,7 +181,7 @@ export class Wishlist {
     const base = { id: ids.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
     let item: Item;
     if (props.type === 'group') {
-      if (this.paymentMethods.isEmpty()) throw new NoPaymentMethodError();
+      this.checkPayable(this._paymentMethods, true);
       item = Item.createGroup({ ...props, ...base });
     } else {
       item = Item.createSingle({ ...props, ...base });

@@ -231,6 +231,42 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
       expect(loaded?.getItem(ITEM_C2)).toMatchObject({ type: 'group', quantity: 1, priceMinor: 45000 });
     });
 
+    describe('save stores changed payment handles', () => {
+      const NEW_ROW = '55555555-5555-7555-8555-55555555aaaa';
+      const ids = { generateEntityId: () => NEW_ROW };
+      const withVenmo = async () => {
+        await fx.wishlists.insert(aWishlist().withId(LIST_C).withSlug('list-c').withPaymentHandles({ venmoHandle: 'my-venmo' }).asOf(NOW).build());
+        return (await fx.wishlists.findById(LIST_C, NOW))!;
+      };
+
+      it('saves a handle changed only in capitals in place, under the same row id', async () => {
+        const wishlist = await withVenmo();
+        const row = wishlist.paymentMethods.venmo?.id.value;
+        wishlist.changePaymentMethods({ venmoHandle: 'My-Venmo', zelleHandle: null }, ids);
+        await fx.wishlists.save(wishlist);
+
+        const venmo = (await fx.wishlists.findById(LIST_C, NOW))?.paymentMethods.venmo;
+        expect([venmo?.id.value, venmo?.payment.handle]).toEqual([row, 'My-Venmo']);
+      });
+
+      it('saves an added handle under its new row id', async () => {
+        const wishlist = await withVenmo();
+        wishlist.changePaymentMethods({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }, ids);
+        await fx.wishlists.save(wishlist);
+
+        const zelle = (await fx.wishlists.findById(LIST_C, NOW))?.paymentMethods.zelle;
+        expect([zelle?.id.value, zelle?.payment.handle]).toEqual([NEW_ROW, 'me@example.com']);
+      });
+
+      it('saves a cleared handle as none', async () => {
+        const wishlist = await withVenmo();
+        wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, ids);
+        await fx.wishlists.save(wishlist);
+
+        expect((await fx.wishlists.findById(LIST_C, NOW))?.paymentMethods.venmo).toBeNull();
+      });
+    });
+
     it("loads a list's and an item's description as stored, line breaks included, and null when there is none", async () => {
       const wishlist = Wishlist.create({ id: LIST_C, slug: 'list-c', title: 'C', ownerToken: 'o', key: 'k', asOf: NOW, description: 'Baby shower\nsee you there' });
       wishlist.addItem({ type: 'single', title: 'Crib', description: 'White,\nwith rails' }, { generateEntityId: () => ITEM_C1 });
