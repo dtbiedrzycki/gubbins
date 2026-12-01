@@ -33,11 +33,11 @@ async function setup() {
 }
 
 describe('GetManageView', () => {
-  it('shows the owner the list, its style, its key and each item with what editing needs', async () => {
+  it('shows the owner the list, its style, its key, its payment handles and each item with what editing needs', async () => {
     const shown = await (await setup()).execute({ wishlistId: WISHLIST_ID }, OWNER);
 
     expect(shown).toEqual({
-      title: 'Baby Shower', description: null, theme: 'groovy', key: 'the-key',
+      title: 'Baby Shower', description: null, theme: 'groovy', key: 'the-key', payment: { venmoHandle: 'my-venmo', zelleHandle: null },
       items: [
         { id: GROUP_ITEM_ID, type: 'group', title: 'Pram', quantity: 1, priceMinor: 50_000, url: null, description: null, deletable: false, committedUnits: 0, purchasedUnits: 0, pledgedMinor: 2_500 },
         { id: ITEM_ID, type: 'single', title: 'Stroller', quantity: 1, priceMinor: null, url: null, description: null, deletable: true, committedUnits: 0, purchasedUnits: 0, pledgedMinor: null },

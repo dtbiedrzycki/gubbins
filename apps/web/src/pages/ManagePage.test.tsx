@@ -10,7 +10,7 @@ import { server } from '../test/msw/server';
 import ManagePage from './ManagePage';
 
 const view = (titles: string[], theme: ManageViewResponse['theme'] = 'storybook'): ManageViewResponse => ({
-  title: 'Baby Shower', description: null, theme, key: 'maple-lantern-otter',
+  title: 'Baby Shower', description: null, theme, key: 'maple-lantern-otter', payment: { venmoHandle: null, zelleHandle: null },
   items: titles.map((title, n) => ({
     id: `i${n}`, type: 'single', title, quantity: 1, priceMinor: 2400, url: null, description: null,
     deletable: true, committedUnits: 0, purchasedUnits: 0, pledgedMinor: null,

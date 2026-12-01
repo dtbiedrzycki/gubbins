@@ -32,13 +32,16 @@ export const contributionViewSchema = z.object({
   pledgedAt: z.string(),
 });
 
+/** The list's current handles, as guests and the owner both see them. */
+export const paymentHandlesSchema = z.object({ venmoHandle: z.string().nullable(), zelleHandle: z.string().nullable() });
+
 export const listViewResponseSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   theme: listThemeSchema,
   items: z.array(listItemSchema),
   /** How guests pay for a group gift. */
-  payment: z.object({ venmoHandle: z.string().nullable(), zelleHandle: z.string().nullable() }),
+  payment: paymentHandlesSchema,
   /** This session's holds on the list, oldest expiry first. Released holds are left out. */
   myHolds: z.array(holdViewSchema),
   /** This session's pledges on the list, newest first. */
