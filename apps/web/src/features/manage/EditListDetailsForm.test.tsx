@@ -10,7 +10,7 @@ import { EditListDetailsForm } from './EditListDetailsForm';
 function renderForm(props: Partial<Parameters<typeof EditListDetailsForm>[0]> = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <EditListDetailsForm slug="abc123" title="Baby Shower" description="Ship to Elm Row" theme="storybook" onDone={() => {}} onUnauthorized={() => {}} {...props} />
+      <EditListDetailsForm slug="abc123" title="Baby Shower" description="Ship to Elm Row" theme="storybook" payment={{ venmoHandle: '@maya', zelleHandle: null }} onDone={() => {}} onUnauthorized={() => {}} {...props} />
     </QueryClientProvider>,
   );
 }
@@ -38,7 +38,7 @@ describe('EditListDetailsForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ title: 'Shower', description: null, theme: 'storybook' }]);
+    expect(bodies).toEqual([{ title: 'Shower', description: null, venmoHandle: '@maya', zelleHandle: null, theme: 'storybook' }]);
   });
 
   it("starts on the list's current style and sends the one the owner picks", async () => {
@@ -56,7 +56,7 @@ describe('EditListDetailsForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ title: 'Baby Shower', description: 'Ship to Elm Row', theme: 'storybook' }]);
+    expect(bodies).toEqual([{ title: 'Baby Shower', description: 'Ship to Elm Row', venmoHandle: '@maya', zelleHandle: null, theme: 'storybook' }]);
   });
 
   it('returns to the token gate when the save answers 404', async () => {
