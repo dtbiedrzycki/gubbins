@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Wishlist } from '../../../domain/entities/Wishlist.js';
-import { PaymentMethods } from '../../../domain/value-objects/PaymentMethods.js';
 import { Item } from '../../../domain/entities/Item.js';
+import { aWishlist } from '../../test-fakes/builders.js';
 import { ItemHasGuestHistoryError, WishlistNotFoundError } from '../../../domain/errors.js';
 import {
   ITEM_A, ITEM_B, LIST_A, NOW, SESSION,
@@ -218,16 +218,15 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
     });
 
     it('round-trips payment methods and item fields', async () => {
-      const wishlist = Wishlist.create({ id: LIST_C, slug: 'list-c', title: 'C', ownerToken: 'o', key: 'k', asOf: NOW,
-        paymentMethods: PaymentMethods.from({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }) });
+      const wishlist = aWishlist().withId(LIST_C).withSlug('list-c').withTitle('C').withOwnerToken('o').withKey('k').asOf(NOW)
+        .withPaymentHandles({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }).build();
       wishlist.addItem({ type: 'single', title: 'Crib', quantity: 2, url: 'https://shop.example/crib', priceMinor: 19999 }, { generateEntityId: () => ITEM_C1 });
       wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, { generateEntityId: () => ITEM_C2 });
       await fx.wishlists.insert(wishlist);
 
       const loaded = await fx.wishlists.findById(LIST_C, NOW);
 
-      expect(loaded?.paymentMethods.venmoHandle).toBe('my-venmo');
-      expect(loaded?.paymentMethods.zelleHandle).toBe('me@example.com');
+      expect(loaded?.paymentMethods).toEqual(wishlist.paymentMethods);
       expect(loaded?.getItem(ITEM_C1)).toMatchObject({ type: 'single', quantity: 2, url: 'https://shop.example/crib', priceMinor: 19999 });
       expect(loaded?.getItem(ITEM_C2)).toMatchObject({ type: 'group', quantity: 1, priceMinor: 45000 });
     });
@@ -320,8 +319,8 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
 
     it('save inserts a pledge the aggregate made, once: a second save inserts nothing', async () => {
       await fx.seedGuestPii(PII_REF);
-      const list = Wishlist.create({ id: LIST_C, slug: 'list-c', title: 'C', ownerToken: 'o', key: 'k', asOf: NOW,
-        paymentMethods: PaymentMethods.from({ venmoHandle: 'my-venmo' }) });
+      const list = aWishlist().withId(LIST_C).withSlug('list-c').withTitle('C').withOwnerToken('o').withKey('k').asOf(NOW)
+        .withPaymentHandles({ venmoHandle: 'my-venmo' }).build();
       list.addItem({ type: 'group', title: 'Mixer', priceMinor: 45_000 }, { generateEntityId: () => ITEM_C2 });
       await fx.wishlists.insert(list);
       const wishlist = (await fx.wishlists.findById(LIST_C, NOW))!;
@@ -336,8 +335,8 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
 
     it('gives each item only its own contributions', async () => {
       await fx.seedGuestPii(PII_REF);
-      const list = Wishlist.create({ id: LIST_C, slug: 'list-c', title: 'C', ownerToken: 'o', key: 'k', asOf: NOW,
-        paymentMethods: PaymentMethods.from({ venmoHandle: 'my-venmo' }) });
+      const list = aWishlist().withId(LIST_C).withSlug('list-c').withTitle('C').withOwnerToken('o').withKey('k').asOf(NOW)
+        .withPaymentHandles({ venmoHandle: 'my-venmo' }).build();
       list.addItem({ type: 'group', title: 'Mixer', priceMinor: 45_000 }, { generateEntityId: () => ITEM_C1 });
       list.addItem({ type: 'group', title: 'Pram', priceMinor: 60_000 }, { generateEntityId: () => ITEM_C2 });
       await fx.wishlists.insert(list);
