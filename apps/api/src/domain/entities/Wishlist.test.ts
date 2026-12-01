@@ -347,11 +347,17 @@ describe('Wishlist.changePaymentMethods', () => {
     expect(wishlist.paymentMethods.isEmpty()).toBe(true);
   });
 
-  it('refuses to clear both handles while the list has a group gift, and the old handles stay', () => {
+  it('refuses to clear both handles while the list has a group gift', () => {
     const wishlist = withVenmo();
     wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids);
 
     expect(() => wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, ids)).toThrow(NoPaymentMethodError);
+  });
+  it('leaves the old handles after a refused handle change', () => {
+    const wishlist = withVenmo();
+    wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids);
+
+    expect(() => wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, ids)).toThrow();
     expect(wishlist.paymentMethods.venmoHandle).toBe('my-venmo');
   });
   it('lets an owner clear both handles on a list without a group gift', () => {
