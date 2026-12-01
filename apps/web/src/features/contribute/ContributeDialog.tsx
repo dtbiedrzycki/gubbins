@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ListViewResponse, PledgeRequest } from '@gubbins/shared-types';
 import { api, isNetworkFailure } from '../../api/client';
@@ -31,6 +32,11 @@ const MESSAGE_MAX = 300;
 const invalidAmount = 'Enter an amount like 25 or 25.50.';
 const field = 'field mb-1';
 const PAY_METHOD_LABEL: Record<PayMethod, string> = { venmo: 'Venmo', zelle: 'Zelle' };
+type PaidTo = { method: PayMethod; handle: string };
+/** Whether two handles reach the same account: Venmo usernames ignore case, as the API's `isCurrent` does, and Zelle handles arrive normalised. */
+const sameHandle = (method: PayMethod, a: string, b: string) => (method === 'venmo' ? a.toLowerCase() === b.toLowerCase() : a === b);
+/** A handle as the guest knows it: Venmo usernames with their @. */
+const displayed = ({ method, handle }: PaidTo) => (method === 'venmo' ? `@${handle}` : handle);
 
 /**
  * A real <dialog> (ADR-0024) in the HoldDialog style, mounted only while
@@ -72,6 +78,13 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
   const [paidTo, setPaidTo] = useState(() => draft && (draft.payment ?? current(preferred)));
   const shown = paidTo ?? current(preferred);
   const method = shown.method;
+  // The list's handle the guest last said they already paid despite, so only a later, different change asks again.
+  const [answeredFor, setAnsweredFor] = useState<PaidTo | null>(null);
+  const now = current(method);
+  const handleChanged = Boolean(paidTo) && !sameHandle(method, now.handle, shown.handle)
+    && !(answeredFor?.method === method && sameHandle(method, now.handle, answeredFor.handle));
+  // When the paid method went, the other one: a list with a group gift always offers one.
+  const payInstead = now.handle ? now : current(offered[0]);
 
   useEffect(() => {
     if (step === 'pay' && paidTo) saveDraft(slug, { itemId, amountText, message, idempotencyKey, savedAt: Date.now(), payment: paidTo });
@@ -88,7 +101,18 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
   const lockedHint = sent && 'contribute-locked';
   const chosen = coverRest ? remainingMinor : parseUsd(other);
   const amount = parseUsd(amountText);
-  const waysToPay = offered.map((m) => PAY_METHOD_LABEL[m]).join(' or ');
+  // Names the method the guest may already have paid with even after the list dropped it.
+  const waysToPay = (['venmo', 'zelle'] as const).filter((m) => offered.includes(m) || m === paidTo?.method).map((m) => PAY_METHOD_LABEL[m]).join(' or ');
+
+  function alreadyPaid() {
+    setAnsweredFor(now);
+    document.getElementById('contribute-name')?.focus(); // the answered notice's buttons are gone
+  }
+
+  function payInsteadChosen() {
+    flushSync(() => setPaidTo(payInstead));
+    document.getElementById('contribute-pay-action')?.focus(); // the answered notice's buttons are gone
+  }
 
   function send() {
     if (amount === null || isPending) return;
@@ -150,13 +174,24 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
               ))}
             </fieldset>
           )}
-          {method === 'venmo' && amount !== null && (
+          {/* Mounted empty, so screen readers announce the text when it arrives. */}
+          <p aria-live="polite" className="mb-2 empty:mb-0">
+            {handleChanged ? (now.handle ? `The owner's ${PAY_METHOD_LABEL[method]} changed from ${displayed(shown)} to ${displayed(now)} since you started.` : `The owner no longer takes ${PAY_METHOD_LABEL[method]} on this list.`) : ''}
+          </p>
+          {handleChanged && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button type="button" onClick={alreadyPaid} className="btn-secondary">I already paid {displayed(shown)}</button>
+              <button type="button" onClick={payInsteadChosen} className="btn-primary">{now.handle ? `Pay ${displayed(now)} instead` : `Pay with ${PAY_METHOD_LABEL[payInstead.method]} instead`}</button>
+            </div>
+          )}
+          {/* Held back until the guest answers a change notice, so they can't pay the old handle twice. */}
+          {method === 'venmo' && amount !== null && !handleChanged && (
             <div className="mb-4">
-              <p className="mb-2"><a href={venmoPayLink(shown.handle, amount, itemTitle)} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex items-center">Pay {formatMoney(amount)} with Venmo</a></p>
+              <p className="mb-2"><a id="contribute-pay-action" href={venmoPayLink(shown.handle, amount, itemTitle)} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex items-center">Pay {formatMoney(amount)} with Venmo</a></p>
               <p className="text-sm text-muted">Opens Venmo with the payment information pre-filled.</p>
             </div>
           )}
-          {method === 'zelle' && (
+          {method === 'zelle' && !handleChanged && (
             <div className="mb-4">
               <ol aria-label="Paying with Zelle" className="mb-2 list-decimal pl-5 text-sm">
                 <li>Open your bank&rsquo;s app and choose <strong>Send money with Zelle</strong>.</li>
@@ -165,7 +200,7 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
               </ol>
               <p className="flex flex-wrap items-center gap-2">
                 <strong>{shown.handle}</strong>
-                <button type="button" onClick={() => navigator.clipboard.writeText(shown.handle).then(() => setCopied('Copied.'), () => setCopied("Couldn't copy. Select the handle instead."))} className="btn-secondary">Copy</button>
+                <button id="contribute-pay-action" type="button" onClick={() => navigator.clipboard.writeText(shown.handle).then(() => setCopied('Copied.'), () => setCopied("Couldn't copy. Select the handle instead."))} className="btn-secondary">Copy</button>
               </p>
             </div>
           )}
@@ -178,7 +213,7 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
           {sent && <p id="contribute-locked" className="mb-4 text-sm text-muted">To change your details, cancel and start again.</p>}
           <p role="alert" className="mb-4 text-error empty:mb-0">{error && actionErrorMessage(error, "Couldn’t record your contribution.")}</p>
           <div className="flex gap-2">
-            <button type="button" onClick={send} disabled={isPending || amount === null || !name.trim()} className="btn-primary">I&apos;ve sent it</button>
+            <button type="button" onClick={send} disabled={isPending || amount === null || !name.trim() || handleChanged} className="btn-primary">I&apos;ve sent it</button>
             <button type="button" onClick={cancel} disabled={isPending} className="btn-secondary">Cancel</button>
           </div>
         </>
