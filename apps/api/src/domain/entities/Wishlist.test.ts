@@ -336,7 +336,7 @@ describe('Wishlist.changePaymentMethods', () => {
     wishlist.changePaymentMethods({ venmoHandle: 'new-venmo', zelleHandle: null }, ids);
     expect([wishlist.paymentMethods.venmo?.id.value, wishlist.paymentMethods.venmoHandle]).toEqual([VENMO_ROW, 'new-venmo']);
   });
-  it('mints a row id for a handle the list did not have', () => {
+  it('creates a row id for a handle the list did not have', () => {
     const wishlist = withVenmo();
     wishlist.changePaymentMethods({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }, ids);
     expect([wishlist.paymentMethods.zelle?.id.value, wishlist.paymentMethods.zelleHandle]).toEqual([ITEM_ID, 'me@example.com']);
