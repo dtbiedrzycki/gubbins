@@ -15,7 +15,7 @@ async function makeUseCase() {
   return { useCase: new EditListDetails(unitOfWork, new SequentialTokenGenerator(), new FixedClock(NOW)), wishlists };
 }
 
-const input = { wishlistId: WISHLIST_ID, title: 'New title', description: 'New note', venmoHandle: '@new-venmo', zelleHandle: null, theme: 'groovy' };
+const input = { wishlistId: WISHLIST_ID, title: 'New title', description: 'New note', venmoHandle: 'new-venmo', zelleHandle: null, theme: 'groovy' };
 
 describe('EditListDetails', () => {
   it("saves the owner's edit", async () => {
