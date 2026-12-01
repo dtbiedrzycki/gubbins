@@ -80,11 +80,11 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
   const method = shown.method;
   // The list's handle the guest last said they already paid despite, so only a later, different change asks again.
   const [answeredFor, setAnsweredFor] = useState<PaidTo | null>(null);
-  const now = current(method);
-  const handleChanged = Boolean(paidTo) && !sameHandle(method, now.handle, shown.handle)
-    && !(answeredFor?.method === method && sameHandle(method, now.handle, answeredFor.handle));
+  const listHandle = current(method);
+  const handleChanged = Boolean(paidTo) && !sameHandle(method, listHandle.handle, shown.handle)
+    && !(answeredFor?.method === method && sameHandle(method, listHandle.handle, answeredFor.handle));
   // When the paid method went, the other one: a list with a group gift always offers one.
-  const payInstead = now.handle ? now : current(offered[0]);
+  const payInstead = listHandle.handle ? listHandle : current(offered[0]);
 
   useEffect(() => {
     if (step === 'pay' && paidTo) saveDraft(slug, { itemId, amountText, message, idempotencyKey, savedAt: Date.now(), payment: paidTo });
@@ -105,7 +105,7 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
   const waysToPay = (['venmo', 'zelle'] as const).filter((m) => offered.includes(m) || m === paidTo?.method).map((m) => PAY_METHOD_LABEL[m]).join(' or ');
 
   function alreadyPaid() {
-    setAnsweredFor(now);
+    setAnsweredFor(listHandle);
     document.getElementById('contribute-name')?.focus(); // the answered notice's buttons are gone
   }
 
@@ -175,13 +175,13 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
             </fieldset>
           )}
           {/* Mounted empty, so screen readers announce the text when it arrives. */}
-          <p aria-live="polite" className="mb-2 empty:mb-0">
-            {handleChanged ? (now.handle ? `The owner's ${PAY_METHOD_LABEL[method]} changed from ${displayed(shown)} to ${displayed(now)} since you started.` : `The owner no longer takes ${PAY_METHOD_LABEL[method]} on this list.`) : ''}
+          <p id="contribute-handle-changed" aria-live="polite" className="mb-2 empty:mb-0">
+            {handleChanged ? (listHandle.handle ? `The owner's ${PAY_METHOD_LABEL[method]} changed from ${displayed(shown)} to ${displayed(listHandle)} since you started.` : `The owner no longer takes ${PAY_METHOD_LABEL[method]} on this list.`) : ''}
           </p>
           {handleChanged && (
             <div className="mb-4 flex flex-wrap gap-2">
-              <button type="button" onClick={alreadyPaid} className="btn-secondary">I already paid {displayed(shown)}</button>
-              <button type="button" onClick={payInsteadChosen} className="btn-primary">{now.handle ? `Pay ${displayed(now)} instead` : `Pay with ${PAY_METHOD_LABEL[payInstead.method]} instead`}</button>
+              <button type="button" onClick={alreadyPaid} aria-describedby="contribute-handle-changed" className="btn-secondary">I already paid {displayed(shown)}</button>
+              <button type="button" onClick={payInsteadChosen} aria-describedby="contribute-handle-changed" className="btn-primary">{listHandle.handle ? `Pay ${displayed(listHandle)} instead` : `Pay with ${PAY_METHOD_LABEL[payInstead.method]} instead`}</button>
             </div>
           )}
           {/* Held back until the guest answers a change notice, so they can't pay the old handle twice. */}

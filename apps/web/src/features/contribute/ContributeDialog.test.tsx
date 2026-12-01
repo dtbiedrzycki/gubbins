@@ -329,7 +329,7 @@ describe('ContributeDialog', () => {
       expect(screen.getByRole('button', { name: "I've sent it" })).toBeDisabled();
 
       await user.click(screen.getByRole('button', { name: 'I already paid @old-venmo' }));
-      expect(screen.getByRole('link', { name: /with Venmo/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /with Venmo/ })).toHaveAttribute('href', expect.stringContaining('old-venmo'));
       expect(screen.getByRole('button', { name: "I've sent it" })).toBeEnabled();
     });
 
@@ -460,12 +460,30 @@ describe('ContributeDialog', () => {
         draft: { ...draft, payment: { method: 'venmo', handle: 'paid-venmo' } },
         payment: { venmoHandle: 'new-venmo', zelleHandle: null },
       });
+      // The notice mounts already filled, so the buttons carry it as their description.
+      const notice = "The owner's Venmo changed from @paid-venmo to @new-venmo since you started.";
+      expect(screen.getByRole('button', { name: 'I already paid @paid-venmo' })).toHaveAccessibleDescription(notice);
+      expect(screen.getByRole('button', { name: 'Pay @new-venmo instead' })).toHaveAccessibleDescription(notice);
       await user.click(screen.getByRole('button', { name: 'I already paid @paid-venmo' }));
       await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
       await user.click(screen.getByRole('button', { name: "I've sent it" }));
 
       await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalled());
       expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'paid-venmo' } });
+    });
+
+    it('holds back a resumed Zelle handle and Copy until the guest answers the change notice', async () => {
+      const user = userEvent.setup();
+      renderDialog({
+        draft: { ...draft, payment: { method: 'zelle', handle: 'old@example.com' } },
+        payment: { venmoHandle: null, zelleHandle: 'new@example.com' },
+      });
+      expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+      expect(screen.queryByText('old@example.com', { selector: 'strong' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'I already paid old@example.com' }));
+      expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+      expect(screen.getByText('old@example.com', { selector: 'strong' })).toBeInTheDocument();
     });
 
     it("notes that others finished funding the gift when a resumed draft's gift is fully funded", () => {
