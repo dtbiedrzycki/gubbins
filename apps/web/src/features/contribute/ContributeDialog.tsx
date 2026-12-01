@@ -111,7 +111,8 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
 
   function payInsteadChosen() {
     flushSync(() => setPaidTo(payInstead));
-    document.getElementById('contribute-pay-action')?.focus(); // the answered notice's buttons are gone
+    // The answered notice's buttons are gone; with no valid amount there is no Venmo link, so the amount is next.
+    (document.getElementById('contribute-pay-action') ?? document.getElementById('contribute-amount'))?.focus();
   }
 
   function send() {
@@ -162,7 +163,8 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
           <input id="contribute-amount" inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} disabled={isPending} readOnly={sent}
             aria-invalid={amount === null} aria-describedby={sent ? 'contribute-amount-error contribute-locked' : 'contribute-amount-error'} className={field} />
           <p id="contribute-amount-error" className="mb-4 text-sm text-error">{amount === null ? invalidAmount : ''}</p>
-          {offered.length > 1 && (
+          {/* Held back with the pay link: switching methods and back would drop the frozen handle unasked. */}
+          {offered.length > 1 && !handleChanged && (
             <fieldset className="mb-4 grid grid-cols-2 rounded-[22px] border-[1.5px] border-ink bg-white p-1">
               <legend className="sr-only">Pay with</legend>
               {offered.map((option) => (
@@ -174,7 +176,7 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
               ))}
             </fieldset>
           )}
-          {/* Mounted empty, so screen readers announce the text when it arrives. */}
+          {/* Mounted empty, so a change during the pay step is announced; a resumed draft's notice reaches screen readers through the buttons' descriptions. */}
           <p id="contribute-handle-changed" aria-live="polite" className="mb-2 empty:mb-0">
             {handleChanged ? (listHandle.handle ? `The owner's ${PAY_METHOD_LABEL[method]} changed from ${displayed(shown)} to ${displayed(listHandle)} since you started.` : `The owner no longer takes ${PAY_METHOD_LABEL[method]} on this list.`) : ''}
           </p>
