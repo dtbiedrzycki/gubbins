@@ -8,6 +8,7 @@ import type { ItemPurchasedEvent } from '../events/ItemPurchasedEvent.js';
 import { GuestKey } from '../value-objects/GuestKey.js';
 import { OwnerToken } from '../value-objects/OwnerToken.js';
 import { PaymentMethods } from '../value-objects/PaymentMethods.js';
+import type { PaymentMethod } from '../value-objects/PaymentHandle.js';
 import { Slug } from '../value-objects/Slug.js';
 import { UuidId } from '../value-objects/UuidId.js';
 import type { Contribution } from './Contribution.js';
@@ -107,14 +108,21 @@ export class Wishlist {
   }
 
   /** Guests pay for a group gift by the list's handles, so a list with one must keep at least one. */
-  private checkPayable(paymentMethods: PaymentMethods, hasGroupGift: boolean): void {
+  private static checkPayable(paymentMethods: PaymentMethods, hasGroupGift: boolean): void {
     if (hasGroupGift && paymentMethods.isEmpty()) throw new NoPaymentMethodError();
   }
 
-  /** Replaces the list's handles; a blank one is cleared, and a refused change leaves the old handles. */
+  /**
+   * Replaces the list's handles; both are required, so a forgotten one can't clear a handle. A blank one is
+   * cleared, a method the list had keeps its row id, a new one gets a fresh id, and a refused change leaves the old handles.
+   */
   changePaymentMethods(raw: { venmoHandle: string | null; zelleHandle: string | null }, ids: { generateEntityId(): string }): void {
-    const changed = this._paymentMethods.change(raw, ids);
-    this.checkPayable(changed, this._items.some((item) => item.type === 'group'));
+    const rowOf = (method: PaymentMethod, handle: string | null) => {
+      if (handle === null || handle.trim() === '') return null;
+      return { id: this._paymentMethods[method]?.id.value ?? ids.generateEntityId(), handle };
+    };
+    const changed = PaymentMethods.from({ venmo: rowOf('venmo', raw.venmoHandle), zelle: rowOf('zelle', raw.zelleHandle) });
+    Wishlist.checkPayable(changed, this._items.some((item) => item.type === 'group'));
     this._paymentMethods = changed;
   }
 
@@ -179,9 +187,9 @@ export class Wishlist {
   ): Item {
     // Spread last, so a caller passing extra keys can never override what the aggregate assigns.
     const base = { id: ids.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
+    Wishlist.checkPayable(this._paymentMethods, props.type === 'group');
     let item: Item;
     if (props.type === 'group') {
-      this.checkPayable(this._paymentMethods, true);
       item = Item.createGroup({ ...props, ...base });
     } else {
       item = Item.createSingle({ ...props, ...base });

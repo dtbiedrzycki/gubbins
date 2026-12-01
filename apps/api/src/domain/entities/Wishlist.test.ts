@@ -331,6 +331,22 @@ describe('Wishlist.changePaymentMethods', () => {
   const ids = { generateEntityId: () => ITEM_ID };
   const withVenmo = () => Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmo: { id: VENMO_ROW, handle: 'my-venmo' }, zelle: null }) });
 
+  it('gives a changed handle its old row id', () => {
+    const wishlist = withVenmo();
+    wishlist.changePaymentMethods({ venmoHandle: 'new-venmo', zelleHandle: null }, ids);
+    expect([wishlist.paymentMethods.venmo?.id.value, wishlist.paymentMethods.venmoHandle]).toEqual([VENMO_ROW, 'new-venmo']);
+  });
+  it('mints a row id for a handle the list did not have', () => {
+    const wishlist = withVenmo();
+    wishlist.changePaymentMethods({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }, ids);
+    expect([wishlist.paymentMethods.zelle?.id.value, wishlist.paymentMethods.zelleHandle]).toEqual([ITEM_ID, 'me@example.com']);
+  });
+  it('drops a handle cleared to blank', () => {
+    const wishlist = withVenmo();
+    wishlist.changePaymentMethods({ venmoHandle: '  ', zelleHandle: null }, ids);
+    expect(wishlist.paymentMethods.isEmpty()).toBe(true);
+  });
+
   it('refuses to clear both handles while the list has a group gift, and the old handles stay', () => {
     const wishlist = withVenmo();
     wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids);

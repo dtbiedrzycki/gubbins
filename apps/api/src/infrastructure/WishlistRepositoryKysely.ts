@@ -3,7 +3,7 @@ import type { Database, WishlistsTable } from './db/schema.js';
 import type { WishlistRepository } from '../application/ports/WishlistRepository.js';
 import { Item } from '../domain/entities/Item.js';
 import { Wishlist } from '../domain/entities/Wishlist.js';
-import { PaymentMethods, type ListHandle } from '../domain/value-objects/PaymentMethods.js';
+import { PaymentMethods } from '../domain/value-objects/PaymentMethods.js';
 import type { PaymentMethod } from '../domain/value-objects/PaymentHandle.js';
 import { ItemHasGuestHistoryError, WishlistNotFoundError } from '../domain/errors.js';
 import { ContributionRepositoryKysely } from './ContributionRepositoryKysely.js';
@@ -104,7 +104,7 @@ export class WishlistRepositoryKysely implements WishlistRepository {
   }
 
   /** Inserts the handle's owner_pii row, then points the list at it, as the reference's foreign key needs. */
-  private async insertHandle(wishlistId: string, listHandle: ListHandle, createdAt: string): Promise<void> {
+  private async insertHandle(wishlistId: string, listHandle: NonNullable<PaymentMethods['venmo']>, createdAt: string): Promise<void> {
     const id = listHandle.id.value;
     const { method, handle } = listHandle.payment;
     await this.db.insertInto('owner_pii').values({ id, wishlist_id: wishlistId, method, handle, redacted_at: null, created_at: createdAt }).execute();
