@@ -10,6 +10,7 @@ export interface ManageView {
   description: string | null;
   theme: ListTheme;
   key: string;
+  payment: { venmoHandle: string | null; zelleHandle: string | null };
   items: {
     id: string; type: ItemType; title: string; quantity: number; priceMinor: number | null; url: string | null; description: string | null;
     /** True while no guest has acted on it; only then may it be deleted. */
@@ -42,6 +43,7 @@ export class GetManageView {
         description: wishlist.description,
         theme: wishlist.theme,
         key: wishlist.key.value,
+        payment: { venmoHandle: wishlist.paymentMethods.venmoHandle, zelleHandle: wishlist.paymentMethods.zelleHandle },
         items: wishlist.items.map((i) => ({
           id: i.id.value, type: i.type, title: i.title, quantity: i.quantity, priceMinor: i.priceMinor, url: i.url, description: i.description,
           deletable: i.canBeDeleted(), committedUnits: i.committedUnits(), purchasedUnits: i.purchasedCount(),
