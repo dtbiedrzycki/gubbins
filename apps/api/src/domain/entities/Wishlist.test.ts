@@ -12,6 +12,7 @@ const WISHLIST_ID = '11111111-1111-7111-8111-111111111111';
 const OTHER_WISHLIST_ID = '99999999-9999-7999-8999-999999999999';
 const ITEM_ID = '33333333-3333-7333-8333-333333333333';
 const OTHER_ITEM_ID = '44444444-4444-7444-8444-444444444444';
+const VENMO_ROW = '66666666-6666-7666-8666-666666666666';
 const SESSION = 'a'.repeat(64);
 const OTHER_SESSION = 'b'.repeat(64);
 const DAY = 86_400_000;
@@ -321,7 +322,7 @@ describe('Wishlist group gifts', () => {
     expect(() => wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids)).toThrow(NoPaymentMethodError);
   });
   it('accepts a group gift once the list has a payment method', () => {
-    const wishlist = Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmoHandle: 'my-venmo' }) });
+    const wishlist = Wishlist.create({ ...validProps, paymentMethods: PaymentMethods.from({ venmo: { id: VENMO_ROW, handle: 'my-venmo' }, zelle: null }) });
     expect(wishlist.addItem({ type: 'group', title: 'Mixer', priceMinor: 45000 }, ids).type).toBe('group');
   });
 });

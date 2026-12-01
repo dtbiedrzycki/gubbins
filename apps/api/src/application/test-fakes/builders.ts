@@ -1,12 +1,16 @@
 import { Wishlist } from '../../domain/entities/Wishlist.js';
 import { Hold } from '../../domain/entities/Hold.js';
 import { Item } from '../../domain/entities/Item.js';
+import { SequentialTokenGenerator } from './SequentialTokenGenerator.js';
 import { PaymentMethods } from '../../domain/value-objects/PaymentMethods.js';
 import type { ItemHeldEvent } from '../../domain/events/ItemHeldEvent.js';
 
 const DEFAULT_WISHLIST_ID = '11111111-1111-7111-8111-111111111111';
 const DEFAULT_ITEM_ID = '33333333-3333-7333-8333-333333333333';
 const DEFAULT_AS_OF = new Date('2026-01-01T00:00:00.000Z');
+// One generator for every build, so two lists in one database get different owner_pii row ids.
+const handleRowIds = new SequentialTokenGenerator();
+const newHandleRow = (handle: string | undefined) => (handle === undefined ? null : { id: handleRowIds.generateEntityId(), handle });
 
 export class WishlistBuilder {
   private props = { id: DEFAULT_WISHLIST_ID, slug: 'abc123', title: 'Baby Shower', ownerToken: 'owner-tok', key: 'guest-key' };
@@ -20,7 +24,10 @@ export class WishlistBuilder {
   withTitle(title: string): this { this.props.title = title; return this; }
   withOwnerToken(ownerToken: string): this { this.props.ownerToken = ownerToken; return this; }
   withKey(key: string): this { this.props.key = key; return this; }
-  withPaymentHandles(handles: { venmoHandle?: string; zelleHandle?: string }): this { this.paymentMethods = PaymentMethods.from(handles); return this; }
+  withPaymentHandles(handles: { venmoHandle?: string; zelleHandle?: string }): this {
+    this.paymentMethods = PaymentMethods.from({ venmo: newHandleRow(handles.venmoHandle), zelle: newHandleRow(handles.zelleHandle) });
+    return this;
+  }
   /** The instant the built aggregate decides at, as a load would set it. */
   asOf(at: Date): this { this.instant = at; return this; }
   /**

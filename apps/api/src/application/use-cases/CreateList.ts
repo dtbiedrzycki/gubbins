@@ -48,7 +48,7 @@ export class CreateList {
         ownerToken: this.tokenGenerator.generateOwnerToken(),
         key: chosenKey,
         asOf: this.clock.now(),
-        paymentMethods: PaymentMethods.from({ venmoHandle: input.venmoHandle, zelleHandle: input.zelleHandle }),
+        paymentMethods: PaymentMethods.from({ venmo: this.newHandleRow(input.venmoHandle), zelle: this.newHandleRow(input.zelleHandle) }),
       });
       await ctx.wishlists.insert(wishlist);
 
@@ -58,5 +58,10 @@ export class CreateList {
         key: wishlist.key.value,
       };
     });
+  }
+
+  /** A typed handle with a new id for the row that will store it; null or absent means none. */
+  private newHandleRow(handle: string | null | undefined) {
+    return handle == null ? null : { id: this.tokenGenerator.generateEntityId(), handle };
   }
 }
