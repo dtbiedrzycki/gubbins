@@ -721,6 +721,18 @@ describe('PUT /api/lists/:slug', () => {
     expect(response.json()).toMatchObject({ message: 'Invalid request' });
   });
 
+  it('answers 409 no_payment_method when the owner clears both handles on a list with a group gift', async () => {
+    const list = await createList();
+    const owner = await ownerOn(list);
+    const details = { title: 'Welcome Baby', description: null, theme: 'storybook' };
+    await edit(list.slug, owner, { ...details, venmoHandle: '@baby-fund', zelleHandle: null });
+    await app.inject({ method: 'POST', url: `/api/lists/${list.slug}/items`, headers: { cookie: owner }, payload: { type: 'group', title: 'Pram', priceMinor: 50000 } });
+
+    const response = await edit(list.slug, owner, { ...details, venmoHandle: null, zelleHandle: null });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'no_payment_method' });
+  });
+
   it('answers a guest session without the owner cookie with the generic 404', async () => {
     const list = await createList();
     const response = await edit(list.slug, await guestOn(list), { title: 'Welcome Baby', description: null, venmoHandle: null, zelleHandle: null, theme: 'storybook' });

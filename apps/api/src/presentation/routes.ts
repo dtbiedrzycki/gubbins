@@ -194,6 +194,7 @@ export function registerRoutes(fastify: FastifyInstance, deps: AppDependencies):
         200: json("The list's details were changed.", editedResponseSchema),
         400: json(INVALID_REQUEST, errorResponseSchema),
         404: json('No such list, or no owner cookie for it. Deliberately indistinguishable.', errorResponseSchema),
+        409: json('Clearing both handles would leave a group gift without a payment method (no_payment_method).', errorResponseSchema),
       },
     },
   }, async (request, reply) => {
