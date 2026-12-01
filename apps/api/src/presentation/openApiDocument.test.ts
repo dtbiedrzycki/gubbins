@@ -30,7 +30,7 @@ describe('the OpenAPI document (ADR-0077)', () => {
       getInstance: ['200'],
       suggestGuestKey: ['200'],
       getListView: ['200', '400', '404'],
-      editListDetails: ['200', '400', '404'],
+      editListDetails: ['200', '400', '404', '409'],
       editItem: ['200', '400', '404'],
       deleteItem: ['200', '400', '404', '409'],
       moveItem: ['200', '400', '404'],
@@ -52,7 +52,7 @@ describe('the OpenAPI document (ADR-0077)', () => {
     for (const methods of Object.values(doc.paths) as Record<string, { responses: Record<string, { description: string }> }>[]) {
       for (const op of Object.values(methods)) for (const response of Object.values(op.responses)) descriptions.push(response.description);
     }
-    expect(descriptions).toHaveLength(65);
+    expect(descriptions).toHaveLength(66);
     expect(descriptions.filter((d) => !d.trim() || d === 'Default Response')).toEqual([]);
   });
 
@@ -67,7 +67,7 @@ describe('the OpenAPI document (ADR-0077)', () => {
         }
       }
     }
-    expect(errorSchemas).toHaveLength(45);
-    expect(errorSchemas).toEqual(Array(45).fill({ $ref: '#/components/schemas/ErrorResponse' }));
+    expect(errorSchemas).toHaveLength(46);
+    expect(errorSchemas).toEqual(Array(46).fill({ $ref: '#/components/schemas/ErrorResponse' }));
   });
 });
