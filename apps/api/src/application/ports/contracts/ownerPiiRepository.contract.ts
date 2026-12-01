@@ -38,7 +38,8 @@ export function describeOwnerPiiRepositoryContract(adapter: string, factory: Own
 
     it('refuses a second insert with the same id', async () => {
       await fx.ownerPii.insert(ROW_1, fx.wishlistId, PaymentHandle.from('venmo', 'my-venmo'));
-      await expect(fx.ownerPii.insert(ROW_1, fx.wishlistId, PaymentHandle.from('venmo', 'other-venmo'))).rejects.toThrow();
+      // SQLite names the column ("owner_pii.id") and the fake the id, so both share this prefix.
+      await expect(fx.ownerPii.insert(ROW_1, fx.wishlistId, PaymentHandle.from('venmo', 'other-venmo'))).rejects.toThrow('UNIQUE constraint failed: owner_pii');
     });
   });
 }
