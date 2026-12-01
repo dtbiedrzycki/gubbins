@@ -21,7 +21,7 @@ erase as a guest's name, and an owner who changes a handle doesn't expect
 the old one to be kept unless a pledge needs it.
 
 Success: the owner fixes a handle from the manage page, and every pledge
-the dialog sends from then on shows "$40 via Venmo to @handle" in the gift details,
+the dialog sends from then on shows "$40 · Venmo to @handle" in the gift details,
 correct even if the handle changed while the guest was paying.
 
 ## Goals
@@ -32,7 +32,7 @@ correct even if the handle changed while the guest was paying.
 - Owner handles live in an `owner_pii` table, beside `guest_pii`, so
   personal data is found and erased in tables named for it.
 - The gift details show each pledge's method and handle, flag one that is
-  no longer the list's current handle, and say "method not recorded" for
+  no longer the list's current handle, and say "payment method not recorded" for
   pledges made before this.
 - A guest who is about to pay an old handle is told it changed.
 
@@ -164,7 +164,7 @@ Migration `0007` (after the rename's `0006`):
 
 Erasure, when it is built, is one update: null `handle` and set
 `redacted_at` on the list's rows whose handle matches (case-insensitively
-for Venmo). The card then shows "via Venmo (handle removed)".
+for Venmo). The card then shows "Venmo (handle removed)".
 
 ### Domain
 
@@ -277,9 +277,10 @@ Each contract change is its own PR and regenerates the OpenAPI types
   note: "Others finished funding this gift while you were paying. If you
   already sent money, record it here." All of this ships in the dialog PR.
 - **Gift details card (`ContributionsCard`):** a pledge reads
-  "Sam · $40 via Venmo to @handle". One that isn't current adds "(not your
-  current handle)". An erased one reads "via Venmo (handle removed)". One
-  without a method adds "method not recorded".
+  "Sam · $40 · Venmo to @handle". One that isn't current adds "(not your
+  current handle)". An erased one reads "Sam · $40 · Venmo (handle
+  removed)". One without a method reads "Sam · $40 · payment method not
+  recorded".
 - **Edit list details form:** Venmo and Zelle fields, prefilled from the
   manage view, trimmed like every other field, with the create form's
   hints.

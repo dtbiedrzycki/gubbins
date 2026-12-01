@@ -136,5 +136,5 @@ Approved by the owner (2026-11-26): PR 3 carries the handles while the use case 
 **Files:**
 - Modify: `e2e/guest-pledges.spec.ts` (the journey continues past the pledge)
 
-- [ ] **Step 1: Extend** the existing journey and rename it "a guest covers a group gift with Venmo, the owner changes the handle, and the gift details flag the old one": after the pledge, the owner edits the Venmo handle to `new-venmo`, presses "Show who gave what" and sees "via Venmo to @my-venmo (not your current handle)". Axe scan of the edit form, as the other journeys do.
+- [ ] **Step 1: Extend** the existing journey and rename it "a guest covers a group gift with Venmo, the owner changes the handle, and the gift details flag the old one": after the pledge, the owner edits the Venmo handle to `new-venmo`, presses "Show who gave what" and sees "Venmo to @my-venmo (not your current handle)". Axe scan of the edit form, as the other journeys do.
 - [ ] **Step 2: Verify** `scripts/verify.sh --e2e`; **commit** `test: a journey through changing a payment handle`
