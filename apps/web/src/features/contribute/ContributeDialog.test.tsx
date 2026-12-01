@@ -20,7 +20,11 @@ function renderDialog(overrides: Partial<ContributeDialogProps> = {}, { withList
     onPledged: vi.fn(), onClose: vi.fn(), ...overrides,
   };
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  return { props, ...render(<QueryClientProvider client={client}>{withListView && <ListViewQuery />}<ContributeDialog {...props} /></QueryClientProvider>) };
+  const tree = (p: ContributeDialogProps) => <QueryClientProvider client={client}>{withListView && <ListViewQuery />}<ContributeDialog {...p} /></QueryClientProvider>;
+  const result = render(tree(props));
+  /** Re-renders with the list's new handles, as a list refetch would. */
+  const setPayment = (payment: ContributeDialogProps['payment']) => result.rerender(tree({ ...props, payment }));
+  return { props, setPayment, ...result };
 }
 
 /** Records every pledge request body; answers 201 after an optional delay. */
@@ -229,7 +233,36 @@ describe('ContributeDialog', () => {
     await user.click(screen.getByRole('button', { name: "I've sent it" }));
 
     await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalledWith(28750));
-    expect(bodies).toEqual([{ idempotencyKey: expect.any(String), amountMinor: 28750, name: 'Amara', message: 'Enjoy!' }]);
+    expect(bodies).toEqual([{ idempotencyKey: expect.any(String), amountMinor: 28750, name: 'Amara', message: 'Enjoy!', payment: { method: 'venmo', handle: 'my-venmo' } }]);
+  });
+
+  it('sends the Zelle handle once the guest switches to Zelle', async () => {
+    const bodies = pledgeEndpoint();
+    const user = userEvent.setup();
+    const { props } = renderDialog();
+    await continueWithTheRest(user);
+    await chooseZelle(user);
+    await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
+    await user.click(screen.getByRole('button', { name: "I've sent it" }));
+
+    await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalled());
+    expect(bodies[0]).toMatchObject({ payment: { method: 'zelle', handle: 'me@example.com' } });
+  });
+
+  it('keeps showing and sending the Venmo handle the guest paid, after the list refetches with a new one', async () => {
+    const bodies = pledgeEndpoint();
+    const user = userEvent.setup();
+    const { props, setPayment } = renderDialog({ payment: { venmoHandle: 'paid-venmo', zelleHandle: null } });
+    await continueWithTheRest(user);
+
+    // Coming back from the Venmo app refetches the list; the owner has since changed the handle.
+    setPayment({ venmoHandle: 'new-venmo', zelleHandle: null });
+
+    expect(screen.getByRole('link', { name: /with Venmo/ })).toHaveAttribute('href', expect.stringContaining('paid-venmo'));
+    await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
+    await user.click(screen.getByRole('button', { name: "I've sent it" }));
+    await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalled());
+    expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'paid-venmo' } });
   });
 
   it('remembers the names once the name field loses focus', async () => {
@@ -306,7 +339,7 @@ describe('ContributeDialog', () => {
 
   describe('a chip-in left to pay', () => {
     const DRAFT_KEY = 'gubbins:contribute-draft:abc123';
-    const draft = { itemId: 'item-1', amountText: '25.00', message: 'Enjoy!', idempotencyKey: 'saved-key', savedAt: Date.now() };
+    const draft = { itemId: 'item-1', amountText: '25.00', message: 'Enjoy!', idempotencyKey: 'saved-key', savedAt: Date.now(), payment: { method: 'venmo' as const, handle: 'my-venmo' } };
     const stored = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as typeof draft | null;
 
     it('saves the amount, message and pledge key while on the pay step', async () => {
@@ -315,7 +348,7 @@ describe('ContributeDialog', () => {
       await continueWithTheRest(user);
       await user.type(screen.getByLabelText('Message to the owner (optional)'), 'Enjoy!');
 
-      expect(stored()).toEqual({ itemId: 'item-1', amountText: '287.50', message: 'Enjoy!', idempotencyKey: expect.any(String), savedAt: expect.any(Number) });
+      expect(stored()).toEqual({ itemId: 'item-1', amountText: '287.50', message: 'Enjoy!', idempotencyKey: expect.any(String), savedAt: expect.any(Number), payment: { method: 'venmo', handle: 'my-venmo' } });
     });
 
     it('sends the saved pledge key so a pledge already made is not doubled', async () => {
@@ -328,7 +361,27 @@ describe('ContributeDialog', () => {
       await user.click(screen.getByRole('button', { name: "I've sent it" }));
 
       await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalledWith(2500));
-      expect(bodies).toEqual([{ idempotencyKey: 'saved-key', amountMinor: 2500, name: 'Amara', message: 'Enjoy!' }]);
+      expect(bodies).toEqual([{ idempotencyKey: 'saved-key', amountMinor: 2500, name: 'Amara', message: 'Enjoy!', payment: { method: 'venmo', handle: 'my-venmo' } }]);
+    });
+
+    it("a resumed chip-in sends the handle the guest paid, not the list's new one", async () => {
+      const bodies = pledgeEndpoint();
+      const user = userEvent.setup();
+      // The dialog reopens on the pay step; the owner changed the handle after the guest paid.
+      const { props } = renderDialog({
+        draft: { ...draft, payment: { method: 'venmo', handle: 'paid-venmo' } },
+        payment: { venmoHandle: 'new-venmo', zelleHandle: null },
+      });
+      await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
+      await user.click(screen.getByRole('button', { name: "I've sent it" }));
+
+      await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalled());
+      expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'paid-venmo' } });
+    });
+
+    it("notes that others finished funding the gift when a resumed draft's gift is fully funded", () => {
+      renderDialog({ draft, remainingMinor: 0 });
+      expect(screen.getByText('Others finished funding this gift while you were paying. If you already sent money, record it here.')).toBeInTheDocument();
     });
 
     it('clears the draft on cancel', async () => {
