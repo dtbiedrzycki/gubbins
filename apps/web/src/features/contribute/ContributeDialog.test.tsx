@@ -20,7 +20,11 @@ function renderDialog(overrides: Partial<ContributeDialogProps> = {}, { withList
     onPledged: vi.fn(), onClose: vi.fn(), ...overrides,
   };
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  return { props, ...render(<QueryClientProvider client={client}>{withListView && <ListViewQuery />}<ContributeDialog {...props} /></QueryClientProvider>) };
+  const tree = (p: ContributeDialogProps) => <QueryClientProvider client={client}>{withListView && <ListViewQuery />}<ContributeDialog {...p} /></QueryClientProvider>;
+  const result = render(tree(props));
+  /** Re-renders with the list's new handles, as a list refetch would. */
+  const setPayment = (payment: ContributeDialogProps['payment']) => result.rerender(tree({ ...props, payment }));
+  return { props, setPayment, ...result };
 }
 
 /** Records every pledge request body; answers 201 after an optional delay. */
@@ -245,19 +249,20 @@ describe('ContributeDialog', () => {
     expect(bodies[0]).toMatchObject({ payment: { method: 'zelle', handle: 'me@example.com' } });
   });
 
-  it('shows and sends the handle frozen when the pay step opened, not the one the list changed to', async () => {
+  it('keeps showing and sending the Venmo handle the guest paid, after the list refetches with a new one', async () => {
     const bodies = pledgeEndpoint();
     const user = userEvent.setup();
-    const { props, rerender } = renderDialog();
+    const { props, setPayment } = renderDialog({ payment: { venmoHandle: 'paid-venmo', zelleHandle: null } });
     await continueWithTheRest(user);
-    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-    rerender(<QueryClientProvider client={client}><ContributeDialog {...props} payment={{ venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' }} /></QueryClientProvider>);
-    expect(screen.getByRole('link', { name: /with Venmo/ }).getAttribute('href')).toContain('my-venmo');
+
+    // Coming back from the Venmo app refetches the list; the owner has since changed the handle.
+    setPayment({ venmoHandle: 'new-venmo', zelleHandle: null });
+
+    expect(screen.getByRole('link', { name: /with Venmo/ })).toHaveAttribute('href', expect.stringContaining('paid-venmo'));
     await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
     await user.click(screen.getByRole('button', { name: "I've sent it" }));
-
     await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalled());
-    expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'my-venmo' } });
+    expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'paid-venmo' } });
   });
 
   it('remembers the names once the name field loses focus', async () => {
@@ -359,15 +364,19 @@ describe('ContributeDialog', () => {
       expect(bodies).toEqual([{ idempotencyKey: 'saved-key', amountMinor: 2500, name: 'Amara', message: 'Enjoy!', payment: { method: 'venmo', handle: 'my-venmo' } }]);
     });
 
-    it("sends the handle a resumed draft saved, not the list's different one", async () => {
+    it("a resumed chip-in sends the handle the guest paid, not the list's new one", async () => {
       const bodies = pledgeEndpoint();
       const user = userEvent.setup();
-      const { props } = renderDialog({ draft, payment: { venmoHandle: 'new-venmo', zelleHandle: null } });
+      // The dialog reopens on the pay step; the owner changed the handle after the guest paid.
+      const { props } = renderDialog({
+        draft: { ...draft, payment: { method: 'venmo', handle: 'paid-venmo' } },
+        payment: { venmoHandle: 'new-venmo', zelleHandle: null },
+      });
       await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
       await user.click(screen.getByRole('button', { name: "I've sent it" }));
 
       await vi.waitFor(() => expect(props.onPledged).toHaveBeenCalled());
-      expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'my-venmo' } });
+      expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'paid-venmo' } });
     });
 
     it("notes that others finished funding the gift when a resumed draft's gift is fully funded", () => {
