@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.use({ viewport: { width: 375, height: 812 } });
 
-test('a guest covers the rest of a group gift with Venmo, and the card shows it pledged', async ({ page, context }) => {
+test('a guest covers a group gift with Venmo, the owner changes the handle, and the gift details flag the old one', async ({ page, context }) => {
   await page.goto('/wishlists/new');
   await page.getByLabel('List title').fill('Baby Shower');
   await page.getByLabel('Create secret').fill('e2e-create-secret');
@@ -36,4 +36,14 @@ test('a guest covers the rest of a group gift with Venmo, and the card shows it 
   // ADR-0026: CI blocks on serious and critical axe violations only.
   const scan = await new AxeBuilder({ page: guest }).analyze();
   expect(scan.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+
+  await manage.getByRole('button', { name: 'Edit', exact: true }).click();
+  await manage.getByLabel('Venmo username').fill('new-venmo');
+  const formScan = await new AxeBuilder({ page: manage }).analyze();
+  expect(formScan.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await manage.getByRole('button', { name: 'Save' }).click();
+  await expect(manage.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+
+  await manage.getByRole('button', { name: 'Show who gave what' }).click();
+  await expect(manage.getByText('Venmo to @my-venmo (not your current handle)')).toBeVisible();
 });
