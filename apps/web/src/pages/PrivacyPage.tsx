@@ -13,7 +13,7 @@ export default function PrivacyPage() {
         <p>
           When you hold a gift or chip in, you enter the gifter names (everyone the gift is from) and, if you
           like, a message. The amounts you pledge are kept too, with the method (Venmo or Zelle) and the owner’s
-          handle you say you paid to. Gubbins does not ask for your email address.
+          handle you say you paid to. An old handle is kept only in the pledges that named it; when the owner changes a handle, the new one replaces it. Gubbins does not ask for your email address.
         </p>
         <p>Other guests never see these names or your message. These details are stored on this site’s server.</p>
       </section>

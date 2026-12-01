@@ -41,6 +41,36 @@ describe('EditListDetailsForm', () => {
     expect(bodies).toEqual([{ title: 'Shower', description: null, venmoHandle: '@maya', zelleHandle: null, theme: 'storybook' }]);
   });
 
+  it("starts with the list's handles and sends them trimmed, with null for one cleared to blank", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put('/api/lists/:slug', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ ok: true });
+    }));
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    renderForm({ payment: { venmoHandle: '@maya', zelleHandle: 'maya@example.com' }, onDone });
+
+    expect(screen.getByLabelText('Venmo username')).toHaveValue('@maya');
+    expect(screen.getByLabelText('Zelle email or US phone')).toHaveValue('maya@example.com');
+
+    await user.clear(screen.getByLabelText('Venmo username'));
+    await user.type(screen.getByLabelText('Venmo username'), '  @maya-new  ');
+    await user.clear(screen.getByLabelText('Zelle email or US phone'));
+    await user.type(screen.getByLabelText('Zelle email or US phone'), '   ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(bodies).toEqual([{ title: 'Baby Shower', description: 'Ship to Elm Row', venmoHandle: '@maya-new', zelleHandle: null, theme: 'storybook' }]);
+  });
+
+  it('describes both handle fields with the group-gift hint', () => {
+    renderForm();
+    const hint = 'Group gifts need at least one handle.';
+    expect(screen.getByLabelText('Venmo username')).toHaveAccessibleDescription(hint);
+    expect(screen.getByLabelText('Zelle email or US phone')).toHaveAccessibleDescription(hint);
+  });
+
   it("starts on the list's current style and sends the one the owner picks", async () => {
     const bodies: unknown[] = [];
     server.use(http.put('/api/lists/:slug', async ({ request }) => {
