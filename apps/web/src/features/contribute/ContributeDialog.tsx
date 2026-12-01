@@ -163,8 +163,8 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
           <input id="contribute-amount" inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} disabled={isPending} readOnly={sent}
             aria-invalid={amount === null} aria-describedby={sent ? 'contribute-amount-error contribute-locked' : 'contribute-amount-error'} className={field} />
           <p id="contribute-amount-error" className="mb-4 text-sm text-error">{amount === null ? invalidAmount : ''}</p>
-          {/* Held back with the pay link: switching methods and back would drop the frozen handle unasked. */}
-          {offered.length > 1 && !handleChanged && (
+          {/* Held back with the pay link, and after "I already paid": switching methods and back would move the pledge to the list's new handle unasked. */}
+          {offered.length > 1 && !handleChanged && !answeredFor && (
             <fieldset className="mb-4 grid grid-cols-2 rounded-[22px] border-[1.5px] border-ink bg-white p-1">
               <legend className="sr-only">Pay with</legend>
               {offered.map((option) => (

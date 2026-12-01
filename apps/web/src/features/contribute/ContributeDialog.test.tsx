@@ -344,8 +344,16 @@ describe('ContributeDialog', () => {
       await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
       expect(screen.queryByRole('group', { name: 'Pay with' })).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'I already paid @old-venmo' }));
+      await user.click(screen.getByRole('button', { name: 'Pay @new-venmo instead' }));
       expect(screen.getByRole('group', { name: 'Pay with' })).toBeInTheDocument();
+    });
+
+    it('keeps the "Pay with" choice away after the guest says they already paid, so switching cannot move the pledge to the new handle', async () => {
+      const user = userEvent.setup();
+      await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
+      await user.click(screen.getByRole('button', { name: 'I already paid @old-venmo' }));
+
+      expect(screen.queryByRole('group', { name: 'Pay with' })).not.toBeInTheDocument();
     });
 
     it.each([
