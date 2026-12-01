@@ -19,7 +19,7 @@
 - Handle checks are the existing ones, unchanged: Venmo `^[A-Za-z0-9_-]{5,30}$` after an optional leading `@`; Zelle an email (lower-cased) or a US phone (stored `+1` and 10 digits). Messages stay "Venmo handle must be 5 to 30 letters, digits, "_" or "-"" and "Zelle handle must be an email or a US phone number".
 - A pledge's `payment.handle` is capped at 254 in the request schema, like the create request; no other schema limits text.
 - DB CHECKs are structural only (ADR-0083): `owner_pii.method IN ('venmo', 'zelle')`.
-- Copy: card "Sam · $40.00 via Venmo to @handle", "(not your current handle)", "method not recorded"; removed gift "A gift you were paying for was removed. If you already sent money, let the owner know."; funded gift "Others finished funding this gift while you were paying. If you already sent money, record it here."
+- Copy: card "Sam · $40.00 · Venmo to @handle", "(not your current handle)", "Sam · $40.00 · payment method not recorded"; removed gift "A gift you were paying for was removed. If you already sent money, let the owner know."; funded gift "Others finished funding this gift while you were paying. If you already sent money, record it here."
 - No plan IDs in commits, test names or comments.
 
 ## Review Focus
@@ -157,7 +157,7 @@
 - [ ] **Step 1: Failing tests.**
   - `PaymentMethods.test.ts`: "counts a Venmo handle as current whatever its capitals"; "counts a handle as not current once it differs"; "counts a handle as not current when the list has none for its method".
   - `GetContributions.test.ts`: "shows each pledge's method and handle, and whether it is the list's current one" (two pledges: current and not; protects the read + `isCurrent` call). The existing exact-payload test gains `payment: null` for its pledge without a method.
-  - `ContributionsCard.test.tsx`: "reads 'Sam · $40.00 via Venmo to @my-venmo' for a pledge with a method" (Zelle shows the handle without `@`, as one `it.each` row); "adds '(not your current handle)' to a pledge whose handle isn't current"; "adds 'method not recorded' to a pledge without one". The existing pledge fixture gains `payment: null`.
+  - `ContributionsCard.test.tsx`: "reads 'Sam · $40.00 · Venmo to @my-venmo' for a pledge with a method" (Zelle shows the handle without `@`, as one `it.each` row); "adds '(not your current handle)' to a pledge whose handle isn't current"; "adds 'payment method not recorded' to a pledge without one". The existing pledge fixture gains `payment: null`.
 - [ ] **Step 2: Run** each with `--quick` — FAIL.
 - [ ] **Step 3: Implement; regenerate.**
 - [ ] **Step 4: Verify** `scripts/verify.sh`; **commit** `feat: the gift details say where each pledge was paid`
