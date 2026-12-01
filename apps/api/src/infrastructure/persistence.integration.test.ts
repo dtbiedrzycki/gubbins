@@ -11,9 +11,14 @@ import { UnitOfWorkKysely } from './UnitOfWorkKysely.js';
 import { GuestPiiRepositoryKysely } from './GuestPiiRepositoryKysely.js';
 import { GuestDetails } from '../domain/value-objects/GuestDetails.js';
 import { Wishlist } from '../domain/entities/Wishlist.js';
+import { OwnerPiiRepositoryKysely } from './OwnerPiiRepositoryKysely.js';
+import { PaymentHandle } from '../domain/value-objects/PaymentHandle.js';
+import { PaymentMethods } from '../domain/value-objects/PaymentMethods.js';
 
 const W1 = '11111111-1111-7111-8111-111111111111';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
+const LIST_VENMO_ROW = '66666666-6666-7666-8666-666666666666';
+const PLEDGE_VENMO_ROW = '77777777-7777-7777-8777-777777777777';
 
 let db: Kysely<Database>;
 
@@ -72,5 +77,23 @@ describe('UnitOfWorkKysely', () => {
     // failing only at its first write — the read-then-decide window the hold
     // rules must not have.
     expect(secondStarted).toBe(false);
+  });
+});
+
+// SQLite only: the repository contract sees handles, not the owner_pii rows behind them.
+describe('WishlistRepositoryKysely payment handles', () => {
+  it("deletes a cleared handle's owner_pii row, and a pledge's row for that method survives", async () => {
+    const wishlists = new WishlistRepositoryKysely(db);
+    await wishlists.insert(Wishlist.create({
+      id: W1, slug: 'abc123', title: 'Baby Shower', ownerToken: 'tok', key: 'key', asOf: NOW,
+      paymentMethods: PaymentMethods.from({ venmo: { id: LIST_VENMO_ROW, handle: 'my-venmo' }, zelle: null }),
+    }));
+    await new OwnerPiiRepositoryKysely(db).insert(PLEDGE_VENMO_ROW, W1, PaymentHandle.from('venmo', 'my-venmo'));
+    const wishlist = (await wishlists.findById(W1, NOW))!;
+
+    wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, { generateEntityId: () => 'unused' });
+    await wishlists.save(wishlist);
+
+    expect((await db.selectFrom('owner_pii').select('id').execute()).map((row) => row.id)).toEqual([PLEDGE_VENMO_ROW]);
   });
 });

@@ -23,7 +23,7 @@ describe('domainErrorResponse', () => {
     ['HoldLapsedError', new HoldLapsedError('x'), 'item_unavailable', 'Your hold expired and this gift has since been held or bought by someone else.'],
     ['HoldNotActiveError', new HoldNotActiveError('x'), 'hold_not_active', 'This hold is no longer active.'],
     ['HoldAlreadyExtendedError', new HoldAlreadyExtendedError('x'), 'hold_already_extended', 'This hold has already been extended.'],
-    ['NoPaymentMethodError', new NoPaymentMethodError(), 'no_payment_method', 'Add a Venmo or Zelle handle to this list before adding a group gift.'],
+    ['NoPaymentMethodError', new NoPaymentMethodError(), 'no_payment_method', 'Group gifts need a Venmo or Zelle handle on this list.'],
     ['ContributionAmountError', new ContributionAmountError('x'), 'amount_out_of_range', 'That amount is more than this gift can take. Try a smaller amount.'],
     ['ItemHasGuestHistoryError', new ItemHasGuestHistoryError('x'), 'item_has_guest_history', "Guests have already picked this one, so it can't be deleted."],
   ])('answers %s with 409 and a code the client can branch on', (_name, err, code, message) => {

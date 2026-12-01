@@ -4,6 +4,7 @@ import type { WishlistRepository } from '../application/ports/WishlistRepository
 import { Item } from '../domain/entities/Item.js';
 import { Wishlist } from '../domain/entities/Wishlist.js';
 import { PaymentMethods } from '../domain/value-objects/PaymentMethods.js';
+import type { PaymentMethod } from '../domain/value-objects/PaymentHandle.js';
 import { ItemHasGuestHistoryError, WishlistNotFoundError } from '../domain/errors.js';
 import { ContributionRepositoryKysely } from './ContributionRepositoryKysely.js';
 import { HoldRepositoryKysely, lifecycleColumns } from './HoldRepositoryKysely.js';
@@ -33,13 +34,9 @@ export class WishlistRepositoryKysely implements WishlistRepository {
       description: wishlist.description, theme: wishlist.theme,
       created_at: createdAt,
     }).execute();
-    // After the list row, which each owner_pii row references; the list then references them.
+    // After the list row, which each owner_pii row references.
     for (const listHandle of [wishlist.paymentMethods.venmo, wishlist.paymentMethods.zelle]) {
-      if (listHandle === null) continue;
-      const id = listHandle.id.value;
-      const { method, handle } = listHandle.payment;
-      await this.db.insertInto('owner_pii').values({ id, wishlist_id: wishlist.id.value, method, handle, redacted_at: null, created_at: createdAt }).execute();
-      await this.db.updateTable('wishlists').set(method === 'venmo' ? { venmo_owner_pii_ref: id } : { zelle_owner_pii_ref: id }).where('id', '=', wishlist.id.value).execute();
+      if (listHandle !== null) await this.insertHandle(wishlist.id.value, listHandle, createdAt);
     }
     for (const [index, item] of wishlist.items.entries()) await this.items.insert(item, index);
   }
@@ -60,7 +57,8 @@ export class WishlistRepositoryKysely implements WishlistRepository {
   }
 
   async save(wishlist: Wishlist): Promise<void> {
-    const list = await this.db.selectFrom('wishlists').select(['id', 'title', 'description', 'theme']).where('id', '=', wishlist.id.value).executeTakeFirst();
+    const list = await this.db.selectFrom('wishlists')
+      .select(['id', 'title', 'description', 'theme', 'venmo_owner_pii_ref', 'zelle_owner_pii_ref']).where('id', '=', wishlist.id.value).executeTakeFirst();
     if (list === undefined) throw new WishlistNotFoundError(wishlist.id.value);
     const stored = new Map((await this.items.findAllByWishlistId(wishlist.id.value)).map((row) => [row.id, row]));
     // Assumes the aggregate holds the list's full set of items, as findById/findBySlug always load.
@@ -72,6 +70,7 @@ export class WishlistRepositoryKysely implements WishlistRepository {
     if (list.title !== wishlist.title || list.description !== wishlist.description || list.theme !== wishlist.theme) {
       await this.db.updateTable('wishlists').set({ title: wishlist.title, description: wishlist.description, theme: wishlist.theme }).where('id', '=', wishlist.id.value).execute();
     }
+    await this.saveHandles(wishlist, { venmo: list.venmo_owner_pii_ref, zelle: list.zelle_owner_pii_ref });
     // Writes only items the domain added, edited, reordered or whose stream advanced, so an untouched row keeps its updated_at.
     for (const [index, item] of wishlist.items.entries()) {
       const row = stored.get(item.id.value);
@@ -101,6 +100,41 @@ export class WishlistRepositoryKysely implements WishlistRepository {
       : new Set((await this.db.selectFrom('contributions').select('id').where('id', 'in', contributionIds).execute()).map((row) => row.id));
     for (const contribution of wishlist.contributions) {
       if (!storedContributions.has(contribution.id.value)) await this.contributions.insert(contribution);
+    }
+  }
+
+  /** Inserts the handle's owner_pii row, then points the list at it, as the reference's foreign key needs. */
+  private async insertHandle(wishlistId: string, listHandle: NonNullable<PaymentMethods['venmo']>, createdAt: string): Promise<void> {
+    const id = listHandle.id.value;
+    const { method, handle } = listHandle.payment;
+    await this.db.insertInto('owner_pii').values({ id, wishlist_id: wishlistId, method, handle, redacted_at: null, created_at: createdAt }).execute();
+    await this.db.updateTable('wishlists').set(method === 'venmo' ? { venmo_owner_pii_ref: id } : { zelle_owner_pii_ref: id }).where('id', '=', wishlistId).execute();
+  }
+
+  /**
+   * Writes each handle the domain changed. Only the list's own rows are touched:
+   * a pledge keeps the row of the handle it was paid to (ADR-0090).
+   */
+  private async saveHandles(wishlist: Wishlist, storedRefs: Record<PaymentMethod, string | null>): Promise<void> {
+    const refs = Object.values(storedRefs).filter((ref): ref is string => ref !== null);
+    const storedHandles = new Map(refs.length === 0 ? []
+      : (await this.db.selectFrom('owner_pii').select(['id', 'handle']).where('id', 'in', refs).execute()).map((row) => [row.id, row.handle]));
+    for (const method of ['venmo', 'zelle'] as const) {
+      const storedRef = storedRefs[method];
+      const current = wishlist.paymentMethods[method];
+      if (current !== null && current.id.value === storedRef) {
+        // Exact comparison, so a change only in capitals is saved too.
+        if (storedHandles.get(storedRef) !== current.payment.handle) {
+          await this.db.updateTable('owner_pii').set({ handle: current.payment.handle }).where('id', '=', storedRef).execute();
+        }
+        continue;
+      }
+      if (storedRef !== null) {
+        // The list's reference goes first, as its foreign key needs before the row can be deleted.
+        await this.db.updateTable('wishlists').set(method === 'venmo' ? { venmo_owner_pii_ref: null } : { zelle_owner_pii_ref: null }).where('id', '=', wishlist.id.value).execute();
+        await this.db.deleteFrom('owner_pii').where('id', '=', storedRef).execute();
+      }
+      if (current !== null) await this.insertHandle(wishlist.id.value, current, new Date().toISOString());
     }
   }
 
