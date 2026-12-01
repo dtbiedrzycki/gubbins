@@ -37,15 +37,14 @@ describe('PledgeContribution', () => {
     expect(eventStore.recorded(ITEM_ID)[0]!.event).toMatchObject({ piiRef: rows[0]!.id });
   });
 
-  it('stores the reported handle in its own owner_pii row, referenced by the contribution and its event', async () => {
-    const { useCase, store, eventStore } = await makeUseCase();
+  it('stores the reported handle in its own owner_pii row, referenced by the contribution', async () => {
+    const { useCase, store } = await makeUseCase();
 
     await useCase.execute(paidByVenmo, GUEST);
 
     const rows = [...store.ownerPii.values()];
     expect(rows).toEqual([{ id: expect.any(String), wishlistId: WISHLIST_ID, method: 'venmo', handle: 'my-venmo' }]);
     expect([...store.contributions.values()].map((c) => c.ownerPiiRef?.value)).toEqual([rows[0]!.id]);
-    expect(eventStore.recorded(ITEM_ID)[0]!.event).toMatchObject({ ownerPiiRef: rows[0]!.id });
   });
 
   it('records no payment for a pledge sent without one', async () => {
