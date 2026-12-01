@@ -4,15 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { useCreateList } from './useCreateList';
 import { LimitedInput, LimitedTextarea } from '../../lib/LimitedField';
+import { HANDLES_HINT, VENMO_MAX, ZELLE_MAX } from '../../lib/paymentHandleFields';
 import { managePath } from '../../lib/links';
 import { InvitationCard } from '../../lib/InvitationCard';
 import { CopyButton } from '../../lib/CopyButton';
 
 const TITLE_MAX = 120;
-/** A Venmo username is at most 30 characters, plus the "@" people often type first. */
-const VENMO_MAX = 31;
-/** The longest email address there can be; the API caps the handle at the same length. */
-const ZELLE_MAX = 254;
 /** Room for a greeting, a shipping address and a few links; the domain enforces the same cap. */
 const DESCRIPTION_MAX = 2000;
 
@@ -120,7 +117,7 @@ export function CreateListForm() {
           className="mt-1 field"
         />
       </div>
-      <p id="handles-hint" className="text-sm text-muted">Group gifts need at least one handle. Handles can't be changed later.</p>
+      <p id="handles-hint" className="text-sm text-muted">{HANDLES_HINT}</p>
       <p role="alert" className="text-error empty:mb-0">{error?.message ?? suggestion.error?.message}</p>
       <button
         type="submit" disabled={isPending || !suggestedKey}
