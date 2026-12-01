@@ -290,9 +290,15 @@ describe('ContributeDialog', () => {
       const { props } = await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
       await user.click(screen.getByRole('button', { name: 'I already paid @old-venmo' }));
 
-      expect(screen.queryByText(notice)).not.toBeInTheDocument();
       await sendAs(user, props);
       expect(bodies[0]).toMatchObject({ payment: { method: 'venmo', handle: 'old-venmo' } });
+    });
+
+    it('takes the notice away once the guest says they already paid', async () => {
+      const user = userEvent.setup();
+      await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
+      await user.click(screen.getByRole('button', { name: 'I already paid @old-venmo' }));
+      expect(screen.queryByText(notice)).not.toBeInTheDocument();
     });
 
     it('sends the new handle once the guest chooses to pay it', async () => {
@@ -333,14 +339,40 @@ describe('ContributeDialog', () => {
       expect(screen.getByRole('button', { name: "I've sent it" })).toBeEnabled();
     });
 
-    it.each([
-      ['I already paid @old-venmo', 'Gifter name(s)'],
-      ['Pay @new-venmo instead', 'Pay $287.50 with Venmo'],
-    ])('moves focus on from "%s" to %s', async (choice, next) => {
+    it('holds back the "Pay with" choice until the guest answers the notice', async () => {
       const user = userEvent.setup();
       await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
+      expect(screen.queryByRole('group', { name: 'Pay with' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Pay @new-venmo instead' }));
+      expect(screen.getByRole('group', { name: 'Pay with' })).toBeInTheDocument();
+    });
+
+    it('keeps the "Pay with" choice away after the guest says they already paid, so switching cannot move the pledge to the new handle', async () => {
+      const user = userEvent.setup();
+      await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
+      await user.click(screen.getByRole('button', { name: 'I already paid @old-venmo' }));
+
+      expect(screen.queryByRole('group', { name: 'Pay with' })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['I already paid @old-venmo', 'Gifter name(s)', { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' }],
+      ['Pay @new-venmo instead', 'Pay $287.50 with Venmo', { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' }],
+      ['Pay with Zelle instead', 'Copy', { venmoHandle: null, zelleHandle: 'me@example.com' }],
+    ])('moves focus on from "%s" to %s', async (choice, next, payment) => {
+      const user = userEvent.setup();
+      await payThenRefetch(user, payment);
       await user.click(screen.getByRole('button', { name: choice }));
       expect(document.activeElement).toHaveAccessibleName(next);
+    });
+
+    it('moves focus to the amount from "Pay @new-venmo instead" while the amount is invalid', async () => {
+      const user = userEvent.setup();
+      await payThenRefetch(user, { venmoHandle: 'new-venmo', zelleHandle: 'me@example.com' });
+      await user.clear(screen.getByLabelText('Amount (USD)'));
+      await user.click(screen.getByRole('button', { name: 'Pay @new-venmo instead' }));
+      expect(screen.getByLabelText('Amount (USD)')).toHaveFocus();
     });
 
     it('says so again when the handle changes a second time after "I already paid"', async () => {
@@ -452,18 +484,21 @@ describe('ContributeDialog', () => {
       expect(bodies).toEqual([{ idempotencyKey: 'saved-key', amountMinor: 2500, name: 'Amara', message: 'Enjoy!', payment: { method: 'venmo', handle: 'my-venmo' } }]);
     });
 
-    it('a resumed chip-in asks which handle the guest paid when the owner changed it since', async () => {
-      const bodies = pledgeEndpoint();
-      const user = userEvent.setup();
-      // The dialog reopens on the pay step; the owner changed the handle after the guest paid.
-      const { props } = renderDialog({
-        draft: { ...draft, payment: { method: 'venmo', handle: 'paid-venmo' } },
-        payment: { venmoHandle: 'new-venmo', zelleHandle: null },
-      });
+    // The dialog reopens on the pay step; the owner changed the handle after the guest paid.
+    const changedSince = { draft: { ...draft, payment: { method: 'venmo' as const, handle: 'paid-venmo' } }, payment: { venmoHandle: 'new-venmo', zelleHandle: null } };
+
+    it('a resumed chip-in asks which handle the guest paid when the owner changed it since', () => {
+      renderDialog(changedSince);
       // The notice mounts already filled, so the buttons carry it as their description.
       const notice = "The owner's Venmo changed from @paid-venmo to @new-venmo since you started.";
       expect(screen.getByRole('button', { name: 'I already paid @paid-venmo' })).toHaveAccessibleDescription(notice);
       expect(screen.getByRole('button', { name: 'Pay @new-venmo instead' })).toHaveAccessibleDescription(notice);
+    });
+
+    it("a resumed chip-in sends the handle the guest already paid, not the list's new one", async () => {
+      const bodies = pledgeEndpoint();
+      const user = userEvent.setup();
+      const { props } = renderDialog(changedSince);
       await user.click(screen.getByRole('button', { name: 'I already paid @paid-venmo' }));
       await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
       await user.click(screen.getByRole('button', { name: "I've sent it" }));
