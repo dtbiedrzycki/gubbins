@@ -231,7 +231,7 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
       expect(loaded?.getItem(ITEM_C2)).toMatchObject({ type: 'group', quantity: 1, priceMinor: 45000 });
     });
 
-    describe('save stores changed payment handles', () => {
+    describe('save after changePaymentMethods', () => {
       const NEW_ROW = '55555555-5555-7555-8555-55555555aaaa';
       const ids = { generateEntityId: () => NEW_ROW };
       const withVenmo = async () => {
@@ -247,6 +247,17 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
 
         const venmo = (await fx.wishlists.findById(LIST_C, NOW))?.paymentMethods.venmo;
         expect([venmo?.id.value, venmo?.payment.handle]).toEqual([row, 'My-Venmo']);
+      });
+
+      it('leaves both handles and their row ids as they were when neither changed', async () => {
+        await fx.wishlists.insert(aWishlist().withId(LIST_C).withSlug('list-c')
+          .withPaymentHandles({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }).asOf(NOW).build());
+        const wishlist = (await fx.wishlists.findById(LIST_C, NOW))!;
+        const before = wishlist.paymentMethods;
+        wishlist.changePaymentMethods({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }, ids);
+        await fx.wishlists.save(wishlist);
+
+        expect((await fx.wishlists.findById(LIST_C, NOW))?.paymentMethods).toEqual(before);
       });
 
       it('saves an added handle under its new row id', async () => {

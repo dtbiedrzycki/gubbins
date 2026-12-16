@@ -18,7 +18,11 @@ import { PaymentMethods } from '../domain/value-objects/PaymentMethods.js';
 const W1 = '11111111-1111-7111-8111-111111111111';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 const LIST_VENMO_ROW = '66666666-6666-7666-8666-666666666666';
+const LIST_ZELLE_ROW = '88888888-8888-7888-8888-888888888888';
 const PLEDGE_VENMO_ROW = '77777777-7777-7777-8777-777777777777';
+const GUEST_ROW = '99999999-9999-7999-8999-999999999999';
+const MIXER = '33333333-3333-7333-8333-333333333333';
+const PLEDGE = '44444444-4444-7444-8444-444444444444';
 
 let db: Kysely<Database>;
 
@@ -81,19 +85,44 @@ describe('UnitOfWorkKysely', () => {
 });
 
 // SQLite only: the repository contract sees handles, not the owner_pii rows behind them.
-describe('WishlistRepositoryKysely payment handles', () => {
-  it("deletes a cleared handle's owner_pii row, and a pledge's row for that method survives", async () => {
+describe('WishlistRepositoryKysely save after changePaymentMethods', () => {
+  const unusedIds = { generateEntityId: () => { throw new Error('clearing a handle needs no new id'); } };
+  const ownerPiiRowIds = async () => (await db.selectFrom('owner_pii').select('id').execute()).map((row) => row.id);
+
+  it("deletes a cleared handle's owner_pii row", async () => {
     const wishlists = new WishlistRepositoryKysely(db);
     await wishlists.insert(Wishlist.create({
       id: W1, slug: 'abc123', title: 'Baby Shower', ownerToken: 'tok', key: 'key', asOf: NOW,
       paymentMethods: PaymentMethods.from({ venmo: { id: LIST_VENMO_ROW, handle: 'my-venmo' }, zelle: null }),
     }));
-    await new OwnerPiiRepositoryKysely(db).insert(PLEDGE_VENMO_ROW, W1, PaymentHandle.from('venmo', 'my-venmo'));
     const wishlist = (await wishlists.findById(W1, NOW))!;
 
-    wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, { generateEntityId: () => 'unused' });
+    wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, unusedIds);
     await wishlists.save(wishlist);
 
-    expect((await db.selectFrom('owner_pii').select('id').execute()).map((row) => row.id)).toEqual([PLEDGE_VENMO_ROW]);
+    expect(await ownerPiiRowIds()).toEqual([]);
+  });
+
+  it('keeps the owner_pii row of a pledge paid to the Venmo handle the list has since cleared', async () => {
+    const wishlists = new WishlistRepositoryKysely(db);
+    const list = Wishlist.create({
+      id: W1, slug: 'abc123', title: 'Baby Shower', ownerToken: 'tok', key: 'key', asOf: NOW,
+      paymentMethods: PaymentMethods.from({ venmo: { id: LIST_VENMO_ROW, handle: 'my-venmo' }, zelle: { id: LIST_ZELLE_ROW, handle: 'me@example.com' } }),
+    });
+    list.addItem({ type: 'group', title: 'Mixer', priceMinor: 45_000 }, { generateEntityId: () => MIXER });
+    await wishlists.insert(list);
+    await new GuestPiiRepositoryKysely(db).insert(GUEST_ROW, GuestDetails.from({ name: 'Ada' }));
+    await new OwnerPiiRepositoryKysely(db).insert(PLEDGE_VENMO_ROW, W1, PaymentHandle.from('venmo', 'my-venmo'));
+    list.pledge(
+      { itemId: MIXER, amountMinor: 2_500, sessionHash: 'a'.repeat(64), idempotencyKey: 'p-1', guestPiiRef: GUEST_ROW, ownerPiiRef: PLEDGE_VENMO_ROW },
+      { generateEntityId: () => PLEDGE },
+    );
+    await wishlists.save(list);
+    const wishlist = (await wishlists.findById(W1, NOW))!;
+
+    wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: 'me@example.com' }, unusedIds);
+    await wishlists.save(wishlist);
+
+    expect(await ownerPiiRowIds()).toContain(PLEDGE_VENMO_ROW);
   });
 });

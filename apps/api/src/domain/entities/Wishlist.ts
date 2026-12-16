@@ -108,21 +108,21 @@ export class Wishlist {
   }
 
   /** Guests pay for a group gift by the list's handles, so a list with one must keep at least one. */
-  private static checkPayable(paymentMethods: PaymentMethods, hasGroupGift: boolean): void {
-    if (hasGroupGift && paymentMethods.isEmpty()) throw new NoPaymentMethodError();
+  private static isPayable(paymentMethods: PaymentMethods, hasGroupGift: boolean): boolean {
+    return !hasGroupGift || !paymentMethods.isEmpty();
   }
 
   /**
    * Replaces the list's handles; both are required, so a forgotten one can't clear a handle. A blank one is
    * cleared, a method the list had keeps its row id, a new one gets a fresh id, and a refused change leaves the old handles.
    */
-  changePaymentMethods(raw: { venmoHandle: string | null; zelleHandle: string | null }, ids: { generateEntityId(): string }): void {
+  changePaymentMethods(raw: { venmoHandle: string | null; zelleHandle: string | null }, idGenerator: { generateEntityId(): string }): void {
     const rowOf = (method: PaymentMethod, handle: string | null) => {
       if (handle === null || handle.trim() === '') return null;
-      return { id: this._paymentMethods[method]?.id.value ?? ids.generateEntityId(), handle };
+      return { id: this._paymentMethods[method]?.id.value ?? idGenerator.generateEntityId(), handle };
     };
     const changed = PaymentMethods.from({ venmo: rowOf('venmo', raw.venmoHandle), zelle: rowOf('zelle', raw.zelleHandle) });
-    Wishlist.checkPayable(changed, this._items.some((item) => item.type === 'group'));
+    if (!Wishlist.isPayable(changed, this._items.some((item) => item.type === 'group'))) throw new NoPaymentMethodError();
     this._paymentMethods = changed;
   }
 
@@ -187,7 +187,7 @@ export class Wishlist {
   ): Item {
     // Spread last, so a caller passing extra keys can never override what the aggregate assigns.
     const base = { id: ids.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
-    Wishlist.checkPayable(this._paymentMethods, props.type === 'group');
+    if (!Wishlist.isPayable(this._paymentMethods, props.type === 'group')) throw new NoPaymentMethodError();
     let item: Item;
     if (props.type === 'group') {
       item = Item.createGroup({ ...props, ...base });
