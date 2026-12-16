@@ -183,10 +183,10 @@ export class Wishlist {
   addItem(
     props: { type: 'single'; title: string; quantity?: number; url?: string | null; priceMinor?: number | null; description?: string | null }
       | { type: 'group'; title: string; priceMinor: number; url?: string | null; description?: string | null },
-    ids: { generateEntityId(): string },
+    idGenerator: { generateEntityId(): string },
   ): Item {
     // Spread last, so a caller passing extra keys can never override what the aggregate assigns.
-    const base = { id: ids.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
+    const base = { id: idGenerator.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
     if (!Wishlist.isPayable(this._paymentMethods, props.type === 'group')) throw new NoPaymentMethodError();
     let item: Item;
     if (props.type === 'group') {
@@ -355,10 +355,10 @@ export class Wishlist {
 
   pledge(
     props: { itemId: string; amountMinor: number; sessionHash: string; idempotencyKey: string; guestPiiRef: string; ownerPiiRef?: string },
-    ids: { generateEntityId(): string },
+    idGenerator: { generateEntityId(): string },
   ): { contribution: Contribution; item: Item; event: ContributionPledgedEvent; expectedSeq: number } {
     const item = this.getItem(props.itemId);
-    return { item, ...item.pledge(props, ids) };
+    return { item, ...item.pledge(props, idGenerator) };
   }
 
   extendHold(hold: Hold, durationMs: number): HoldCommandResult<HoldExtendedEvent> {

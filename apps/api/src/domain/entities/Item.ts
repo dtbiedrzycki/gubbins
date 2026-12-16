@@ -279,7 +279,7 @@ export class Item {
    */
   pledge(
     props: { amountMinor: number; sessionHash: string; idempotencyKey: string; guestPiiRef: string; ownerPiiRef?: string },
-    ids: { generateEntityId(): string },
+    idGenerator: { generateEntityId(): string },
   ): { contribution: Contribution; event: ContributionPledgedEvent; expectedSeq: number } {
     if (this.type !== 'group') throw new ItemUnavailableError(this.id.value);
     // A group always has a price (the constructor enforces it); `?? 0` only satisfies the type.
@@ -290,7 +290,7 @@ export class Item {
     // ADR-0061: the guard bounds the total too, so pledgedTotal() is always a valid Money.
     if (this.pledgedTotal().amountMinor + props.amountMinor > MAX_MONEY_MINOR) throw new ContributionAmountError(this.id.value);
     const contribution = Contribution.create({
-      id: ids.generateEntityId(),
+      id: idGenerator.generateEntityId(),
       itemId: this.id.value,
       amount: Money.usd(props.amountMinor),
       sessionHash: props.sessionHash,
