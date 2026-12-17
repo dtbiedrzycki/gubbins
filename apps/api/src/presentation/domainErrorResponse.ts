@@ -40,7 +40,7 @@ export function domainErrorResponse(err: unknown): { status: 400 | 403 | 404 | 4
     return { status: 409, body: { message: 'Someone else changed this at the same moment. Please try again.' } };
   }
   if (err instanceof NoPaymentMethodError) {
-    return { status: 409, body: { message: 'Add a Venmo or Zelle handle to this list before adding a group gift.', code: 'no_payment_method' } };
+    return { status: 409, body: { message: 'Group gifts need a Venmo or Zelle handle on this list.', code: 'no_payment_method' } };
   }
   if (err instanceof ContributionAmountError) {
     return { status: 409, body: { message: 'That amount is more than this gift can take. Try a smaller amount.', code: 'amount_out_of_range' } };

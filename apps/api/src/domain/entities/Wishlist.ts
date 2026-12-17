@@ -8,6 +8,7 @@ import type { ItemPurchasedEvent } from '../events/ItemPurchasedEvent.js';
 import { GuestKey } from '../value-objects/GuestKey.js';
 import { OwnerToken } from '../value-objects/OwnerToken.js';
 import { PaymentMethods } from '../value-objects/PaymentMethods.js';
+import type { PaymentMethod } from '../value-objects/PaymentHandle.js';
 import { Slug } from '../value-objects/Slug.js';
 import { UuidId } from '../value-objects/UuidId.js';
 import type { Contribution } from './Contribution.js';
@@ -49,6 +50,7 @@ export class Wishlist {
   private _title: string;
   private _description: string | null;
   private _theme: ListTheme;
+  private _paymentMethods: PaymentMethods;
 
   /**
    * Enforces the aggregate's own invariants, so neither `create` nor
@@ -64,7 +66,7 @@ export class Wishlist {
     readonly key: GuestKey,
     readonly keyGen: number,
     private readonly asOf: Date,
-    readonly paymentMethods: PaymentMethods = PaymentMethods.none,
+    paymentMethods: PaymentMethods = PaymentMethods.none,
     description: string | null,
     theme: string,
   ) {
@@ -72,6 +74,7 @@ export class Wishlist {
     this._title = title;
     this._description = description;
     this._theme = Wishlist.checkTheme(theme);
+    this._paymentMethods = paymentMethods;
   }
 
   private static checkTheme(theme: string): ListTheme {
@@ -98,6 +101,29 @@ export class Wishlist {
 
   get theme(): ListTheme {
     return this._theme;
+  }
+
+  get paymentMethods(): PaymentMethods {
+    return this._paymentMethods;
+  }
+
+  /** Guests pay for a group gift by the list's handles, so a list with one must keep at least one. */
+  private static isPayable(paymentMethods: PaymentMethods, hasGroupGift: boolean): boolean {
+    return !hasGroupGift || !paymentMethods.isEmpty();
+  }
+
+  /**
+   * Replaces the list's handles; both are required, so a forgotten one can't clear a handle. A blank one is
+   * cleared, a method the list had keeps its row id, a new one gets a fresh id, and a refused change leaves the old handles.
+   */
+  changePaymentMethods(raw: { venmoHandle: string | null; zelleHandle: string | null }, idGenerator: { generateEntityId(): string }): void {
+    const rowOf = (method: PaymentMethod, handle: string | null) => {
+      if (handle === null || handle.trim() === '') return null;
+      return { id: this._paymentMethods[method]?.id.value ?? idGenerator.generateEntityId(), handle };
+    };
+    const changed = PaymentMethods.from({ venmo: rowOf('venmo', raw.venmoHandle), zelle: rowOf('zelle', raw.zelleHandle) });
+    if (!Wishlist.isPayable(changed, this._items.some((item) => item.type === 'group'))) throw new NoPaymentMethodError();
+    this._paymentMethods = changed;
   }
 
   /** Changes the list's style; an unknown one is refused and the old style kept. */
@@ -157,13 +183,13 @@ export class Wishlist {
   addItem(
     props: { type: 'single'; title: string; quantity?: number; url?: string | null; priceMinor?: number | null; description?: string | null }
       | { type: 'group'; title: string; priceMinor: number; url?: string | null; description?: string | null },
-    ids: { generateEntityId(): string },
+    idGenerator: { generateEntityId(): string },
   ): Item {
     // Spread last, so a caller passing extra keys can never override what the aggregate assigns.
-    const base = { id: ids.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
+    const base = { id: idGenerator.generateEntityId(), wishlistId: this.id.value, asOf: this.asOf };
+    if (!Wishlist.isPayable(this._paymentMethods, props.type === 'group')) throw new NoPaymentMethodError();
     let item: Item;
     if (props.type === 'group') {
-      if (this.paymentMethods.isEmpty()) throw new NoPaymentMethodError();
       item = Item.createGroup({ ...props, ...base });
     } else {
       item = Item.createSingle({ ...props, ...base });
@@ -329,10 +355,10 @@ export class Wishlist {
 
   pledge(
     props: { itemId: string; amountMinor: number; sessionHash: string; idempotencyKey: string; guestPiiRef: string; ownerPiiRef?: string },
-    ids: { generateEntityId(): string },
+    idGenerator: { generateEntityId(): string },
   ): { contribution: Contribution; item: Item; event: ContributionPledgedEvent; expectedSeq: number } {
     const item = this.getItem(props.itemId);
-    return { item, ...item.pledge(props, ids) };
+    return { item, ...item.pledge(props, idGenerator) };
   }
 
   extendHold(hold: Hold, durationMs: number): HoldCommandResult<HoldExtendedEvent> {
