@@ -26,7 +26,7 @@ export interface ItemViewProps {
   draft?: ContributeDraft;
   /** The guest opened a chip-in to this gift. */
   onChipInOpened?: () => void;
-  /** The chip-in closed, so a draft it opened from is done with. */
+  /** The chip-in closed, so this visit doesn't open its draft again. */
   onChipInClosed?: () => void;
   /** What a done action in Your contributions did to this gift, told in its announcement row. */
   notice?: string;

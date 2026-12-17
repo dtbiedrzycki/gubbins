@@ -316,6 +316,21 @@ describe('ListPage', () => {
 
       await waitFor(() => expect(localStorage.getItem(DRAFT_KEY)).toBeNull());
     });
+
+    it("keeps another gift's saved chip-in when the gift of an open chip-in is removed", async () => {
+      const otherGift = { ...groupGift, id: '88888888-8888-7888-8888-888888888888', title: 'Other gift' };
+      server.use(http.get('/api/lists/abc123', () => HttpResponse.json(withGift([otherGift]))));
+      const user = userEvent.setup();
+      const { client } = renderListPage();
+      await user.click(await screen.findByRole('button', { name: 'Chip in' }));
+      // Saved after arrival, as by a send that failed and was then cancelled, so it hasn't reopened.
+      saveDraft();
+      server.use(http.get('/api/lists/abc123', () => HttpResponse.json(withGift([groupGift]))));
+      await client.refetchQueries();
+
+      await screen.findByText(removed);
+      expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    });
   });
 
   it('passes the list\u2019s hold length to the claiming explainer', async () => {

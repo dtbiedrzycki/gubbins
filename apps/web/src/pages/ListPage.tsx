@@ -63,19 +63,20 @@ export default function ListPage() {
   // The gift of the open chip-in or of a loaded draft. Its dialog unmounts with the gift, so this page says when the gift goes;
   // keyed on the refetched list, not a 404, which an expired session gets too.
   const [paying, setPaying] = useState(() => draft?.itemId ?? null);
-  const [payingRemoved, setPayingRemoved] = useState(false);
+  const [removedItemId, setRemovedItemId] = useState<string | null>(null);
   const removedAlert = useRef<HTMLParagraphElement>(null);
   if (query.isSuccess && paying !== null && !query.data.items.some((i) => i.id === paying)) {
     setPaying(null);
-    setPayingRemoved(true);
+    setRemovedItemId(paying);
   }
   // Nothing can be recorded without the gift, so its chip-in is not offered again.
   useEffect(() => {
-    if (!payingRemoved || !slug) return;
-    clearDraft(slug);
+    if (removedItemId === null || !slug) return;
+    // The stored draft can be another gift's, kept after a send that failed.
+    if (loadDraft(slug, Date.now())?.itemId === removedItemId) clearDraft(slug);
     // An open dialog went with its gift, so focus would fall to the page: it goes to the alert instead.
     removedAlert.current?.focus();
-  }, [payingRemoved, slug]);
+  }, [removedItemId, slug]);
   if (!slug) return null;
 
   if (query.status === 'pending') {
@@ -159,7 +160,7 @@ export default function ListPage() {
         {canChipIn && <HowGroupGiftsWork onDismiss={focusFilter} />}
         {/* Mounted empty, so screen readers announce the text when it arrives. */}
         <p ref={removedAlert} tabIndex={-1} role="alert" className="text-error empty:hidden">
-          {payingRemoved ? 'A gift you were paying for was removed. If you already sent money, let the owner know.' : ''}
+          {removedItemId !== null ? 'A gift you were paying for was removed. If you already sent money, let the owner know.' : ''}
         </p>
         <p role="status" aria-live="polite" className="text-amber-800 empty:mb-0">{query.isRefetchError ? "Couldn’t refresh the list, so it may be out of date." : ''}</p>
         <ItemFilter items={items} value={filter.value} onChange={chooseFilter} />
@@ -180,7 +181,7 @@ export default function ListPage() {
                 draft={resumeDraft?.itemId === item.id ? resumeDraft : undefined}
                 notice={notice?.itemId === item.id ? notice.message : undefined}
                 // Done with once its chip-in closes: the next one, or the gift shown again, starts afresh.
-                onChipInOpened={() => { setPaying(item.id); setPayingRemoved(false); }}
+                onChipInOpened={() => { setPaying(item.id); setRemovedItemId(null); }}
                 onChipInClosed={() => { setDraft(null); setPaying(null); }}
               />
             </li>
