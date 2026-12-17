@@ -5,6 +5,7 @@ import type { EditListDetailsRequest, ListTheme, ManageViewResponse } from '@gub
 import { api, ApiError } from '../../api/client';
 import { actionErrorMessage } from '../../lib/actionErrorMessage';
 import { manageViewKey } from './manageViewKey';
+import { HANDLES_HINT, VENMO_MAX, ZELLE_MAX } from '../../lib/paymentHandleFields';
 import { LimitedInput, LimitedTextarea } from '../../lib/LimitedField';
 
 export interface EditListDetailsFormProps {
@@ -12,7 +13,6 @@ export interface EditListDetailsFormProps {
   title: string;
   description: string;
   theme: ListTheme;
-  /** Sent back unchanged: the form does not edit the handles yet. */
   payment: ManageViewResponse['payment'];
   /** The details were saved, or the owner cancelled. */
   onDone: () => void;
@@ -32,6 +32,8 @@ export function EditListDetailsForm({ slug, title, description, theme, payment, 
   const [newTitle, setNewTitle] = useState(title);
   const [newDescription, setNewDescription] = useState(description);
   const [newTheme, setNewTheme] = useState(theme);
+  const [venmoHandle, setVenmoHandle] = useState(payment.venmoHandle ?? '');
+  const [zelleHandle, setZelleHandle] = useState(payment.zelleHandle ?? '');
   const queryClient = useQueryClient();
   const { mutate, error, isPending } = useMutation({
     mutationFn: (input: EditListDetailsRequest) => api.editListDetails(slug, input),
@@ -41,7 +43,7 @@ export function EditListDetailsForm({ slug, title, description, theme, payment, 
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    mutate({ title: newTitle.trim(), description: newDescription.trim() || null, ...payment, theme: newTheme }, {
+    mutate({ title: newTitle.trim(), description: newDescription.trim() || null, venmoHandle: venmoHandle.trim() || null, zelleHandle: zelleHandle.trim() || null, theme: newTheme }, {
       onSuccess: onDone,
       onError: (e) => { if (e instanceof ApiError && e.status === 404) onUnauthorized(); },
     });
@@ -57,6 +59,15 @@ export function EditListDetailsForm({ slug, title, description, theme, payment, 
         <label htmlFor="edit-list-description" className="block font-bold">About this list (optional)</label>
         <LimitedTextarea id="edit-list-description" rows={3} max={DESCRIPTION_MAX} value={newDescription} onChange={(e) => setNewDescription(e.target.value)} className={field} />
       </div>
+      <div>
+        <label htmlFor="edit-list-venmo" className="block font-bold">Venmo username</label>
+        <LimitedInput id="edit-list-venmo" describedBy={['edit-list-handles-hint']} max={VENMO_MAX} value={venmoHandle} onChange={(e) => setVenmoHandle(e.target.value)} className={field} />
+      </div>
+      <div>
+        <label htmlFor="edit-list-zelle" className="block font-bold">Zelle email or US phone</label>
+        <LimitedInput id="edit-list-zelle" describedBy={['edit-list-handles-hint']} max={ZELLE_MAX} value={zelleHandle} onChange={(e) => setZelleHandle(e.target.value)} className={field} />
+      </div>
+      <p id="edit-list-handles-hint" className="text-sm text-muted">{HANDLES_HINT}</p>
       <fieldset>
         <legend className="font-bold">List style</legend>
         <div className="mt-1 flex gap-6">

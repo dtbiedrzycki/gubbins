@@ -125,9 +125,9 @@ describe('CreateListForm', () => {
     expect(bodies[1]).not.toHaveProperty('listDescription');
   });
 
-  it('explains that group gifts need a handle and handles are permanent', () => {
+  it('explains that group gifts need a handle', () => {
     renderWithQueryClient(<CreateListForm />);
-    const hint = "Group gifts need at least one handle. Handles can't be changed later.";
+    const hint = 'Group gifts need at least one handle.';
     expect(screen.getByLabelText('Venmo username')).toHaveAccessibleDescription(hint);
     expect(screen.getByLabelText('Zelle email or US phone')).toHaveAccessibleDescription(hint);
   });
