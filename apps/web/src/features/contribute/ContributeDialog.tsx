@@ -31,6 +31,8 @@ const MESSAGE_MAX = 300;
 const invalidAmount = 'Enter an amount like 25 or 25.50.';
 const field = 'field mb-1';
 const PAY_METHOD_LABEL: Record<PayMethod, string> = { venmo: 'Venmo', zelle: 'Zelle' };
+/** Whether two handles reach the same account: Venmo usernames ignore case, as the API's `isCurrent` does, and Zelle handles arrive normalised. */
+const sameHandle = (method: PayMethod, a: string, b: string) => (method === 'venmo' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
 /**
  * A real <dialog> (ADR-0024) in the HoldDialog style, mounted only while
@@ -72,6 +74,8 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
   const [paidTo, setPaidTo] = useState(() => draft && (draft.payment ?? current(preferred)));
   const shown = paidTo ?? current(preferred);
   const method = shown.method;
+  // The frozen handle is no longer the list's, so the ways to pay it are hidden. "I've sent it" still records it; starting again shows the list's new one.
+  const handleChanged = Boolean(paidTo) && !sameHandle(method, current(method).handle, shown.handle);
 
   useEffect(() => {
     if (step === 'pay' && paidTo) saveDraft(slug, { itemId, amountText, message, idempotencyKey, savedAt: Date.now(), payment: paidTo });
@@ -88,7 +92,8 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
   const lockedHint = sent && 'contribute-locked';
   const chosen = coverRest ? remainingMinor : parseUsd(other);
   const amount = parseUsd(amountText);
-  const waysToPay = offered.map((m) => PAY_METHOD_LABEL[m]).join(' or ');
+  // Names the method the guest may already have paid with even after the list dropped it.
+  const waysToPay = (['venmo', 'zelle'] as const).filter((m) => offered.includes(m) || m === paidTo?.method).map((m) => PAY_METHOD_LABEL[m]).join(' or ');
 
   function send() {
     if (amount === null || isPending) return;
@@ -138,7 +143,7 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
           <input id="contribute-amount" inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} disabled={isPending} readOnly={sent}
             aria-invalid={amount === null} aria-describedby={sent ? 'contribute-amount-error contribute-locked' : 'contribute-amount-error'} className={field} />
           <p id="contribute-amount-error" className="mb-4 text-sm text-error">{amount === null ? invalidAmount : ''}</p>
-          {offered.length > 1 && (
+          {offered.length > 1 && !handleChanged && (
             <fieldset className="mb-4 grid grid-cols-2 rounded-[22px] border-[1.5px] border-ink bg-white p-1">
               <legend className="sr-only">Pay with</legend>
               {offered.map((option) => (
@@ -150,13 +155,17 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
               ))}
             </fieldset>
           )}
-          {method === 'venmo' && amount !== null && (
+          {/* Mounted empty, so a change during the pay step is announced. It doesn't name the new handle: "I've sent it" would record the old one for a guest who paid the new. */}
+          <p id="contribute-handle-changed" aria-live="polite" className="mb-4 empty:mb-0">
+            {handleChanged && !sent && <>The owner&apos;s {PAY_METHOD_LABEL[method]} details changed since you started. Already paid {method === 'venmo' && '@'}{shown.handle}? Choose &ldquo;I&apos;ve sent it&rdquo;. If not, cancel and start again.</>}
+          </p>
+          {method === 'venmo' && amount !== null && !handleChanged && (
             <div className="mb-4">
               <p className="mb-2"><a href={venmoPayLink(shown.handle, amount, itemTitle)} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex items-center">Pay {formatMoney(amount)} with Venmo</a></p>
               <p className="text-sm text-muted">Opens Venmo with the payment information pre-filled.</p>
             </div>
           )}
-          {method === 'zelle' && (
+          {method === 'zelle' && !handleChanged && (
             <div className="mb-4">
               <ol aria-label="Paying with Zelle" className="mb-2 list-decimal pl-5 text-sm">
                 <li>Open your bank&rsquo;s app and choose <strong>Send money with Zelle</strong>.</li>
@@ -178,7 +187,7 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
           {sent && <p id="contribute-locked" className="mb-4 text-sm text-muted">To change your details, cancel and start again.</p>}
           <p role="alert" className="mb-4 text-error empty:mb-0">{error && actionErrorMessage(error, "Couldn’t record your contribution.")}</p>
           <div className="flex gap-2">
-            <button type="button" onClick={send} disabled={isPending || amount === null || !name.trim()} className="btn-primary">I&apos;ve sent it</button>
+            <button type="button" onClick={send} disabled={isPending || amount === null || !name.trim()} aria-describedby="contribute-handle-changed" className="btn-primary">I&apos;ve sent it</button>
             <button type="button" onClick={cancel} disabled={isPending} className="btn-secondary">Cancel</button>
           </div>
         </>
