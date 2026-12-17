@@ -424,10 +424,13 @@ describe('ContributeDialog', () => {
     // The dialog reopens on the pay step; the owner changed the handle after the guest paid.
     const draftWithOldHandle = { draft: { ...draft, payment: { method: 'venmo' as const, handle: 'paid-venmo' } }, payment: { venmoHandle: 'new-venmo', zelleHandle: null } };
 
-    it('a resumed chip-in describes "I\'ve sent it" with the notice that the handle changed', () => {
-      renderDialog(draftWithOldHandle);
+    it.each([
+      ['Venmo', '@paid-venmo', draftWithOldHandle],
+      ['Zelle', 'old@example.com', { draft: { ...draft, payment: { method: 'zelle' as const, handle: 'old@example.com' } }, payment: { venmoHandle: null, zelleHandle: 'new@example.com' } }],
+    ])('a resumed chip-in describes "I\'ve sent it" with the notice that the %s handle changed, naming %s', (method, handle, props) => {
+      renderDialog(props);
       // The notice mounts already filled, which a live region doesn't announce.
-      expect(screen.getByRole('button', { name: "I've sent it" })).toHaveAccessibleDescription(/^The owner's Venmo details changed since you started\. Already paid @paid-venmo\?/);
+      expect(screen.getByRole('button', { name: "I've sent it" })).toHaveAccessibleDescription(expect.stringContaining(`The owner's ${method} details changed since you started. Already paid ${handle}?`));
     });
 
     it("a resumed chip-in sends the handle the guest already paid, not the list's new one", async () => {
