@@ -92,7 +92,7 @@ export function buildDependencies(db: Kysely<Database>, logger: Logger = new Con
     editItem: new EditItem(unitOfWork, clock),
     deleteItem: new DeleteItem(unitOfWork, clock),
     moveItem: new MoveItem(unitOfWork, clock),
-    editListDetails: new EditListDetails(unitOfWork, clock),
+    editListDetails: new EditListDetails(unitOfWork, tokenGenerator, clock),
     getManageView: new GetManageView(unitOfWork, clock),
     getContributions: new GetContributions(unitOfWork, clock),
     holdItem: new HoldItem(unitOfWork, tokenGenerator, clock, hasher, holdPolicy),

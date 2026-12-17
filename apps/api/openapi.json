@@ -729,6 +729,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Clearing both handles would leave a group gift without a payment method (no_payment_method).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
