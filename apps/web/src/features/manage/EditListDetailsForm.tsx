@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { EditListDetailsRequest, ListTheme } from '@gubbins/shared-types';
+import type { EditListDetailsRequest, ListTheme, ManageViewResponse } from '@gubbins/shared-types';
 import { api, ApiError } from '../../api/client';
 import { actionErrorMessage } from '../../lib/actionErrorMessage';
 import { manageViewKey } from './manageViewKey';
@@ -12,6 +12,8 @@ export interface EditListDetailsFormProps {
   title: string;
   description: string;
   theme: ListTheme;
+  /** Sent back unchanged: the form does not edit the handles yet. */
+  payment: ManageViewResponse['payment'];
   /** The details were saved, or the owner cancelled. */
   onDone: () => void;
   /** The server no longer accepts the owner cookie (404). */
@@ -26,7 +28,7 @@ const DESCRIPTION_MAX = 2000;
 
 const THEMES: { value: ListTheme; label: string }[] = [{ value: 'storybook', label: 'Storybook' }, { value: 'groovy', label: 'Groovy' }];
 
-export function EditListDetailsForm({ slug, title, description, theme, onDone, onUnauthorized }: EditListDetailsFormProps) {
+export function EditListDetailsForm({ slug, title, description, theme, payment, onDone, onUnauthorized }: EditListDetailsFormProps) {
   const [newTitle, setNewTitle] = useState(title);
   const [newDescription, setNewDescription] = useState(description);
   const [newTheme, setNewTheme] = useState(theme);
@@ -39,7 +41,7 @@ export function EditListDetailsForm({ slug, title, description, theme, onDone, o
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    mutate({ title: newTitle.trim(), description: newDescription.trim() || null, theme: newTheme }, {
+    mutate({ title: newTitle.trim(), description: newDescription.trim() || null, ...payment, theme: newTheme }, {
       onSuccess: onDone,
       onError: (e) => { if (e instanceof ApiError && e.status === 404) onUnauthorized(); },
     });

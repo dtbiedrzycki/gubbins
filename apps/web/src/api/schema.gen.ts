@@ -607,6 +607,8 @@ export interface operations {
                 "application/json": {
                     title: string;
                     description: string | null;
+                    venmoHandle: string | null;
+                    zelleHandle: string | null;
                     /** @enum {string} */
                     theme: "storybook" | "groovy";
                 };

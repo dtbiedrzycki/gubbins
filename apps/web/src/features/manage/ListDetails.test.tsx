@@ -49,4 +49,24 @@ describe('ListDetails', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus());
   });
+
+  it("sends the list's payment handles back unchanged when the owner saves without editing", async () => {
+    const bodies: unknown[] = [];
+    server.use(http.put('/api/lists/:slug', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ ok: true });
+    }));
+    const payment = { venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' };
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ListDetails slug="abc123" onUnauthorized={() => {}} view={{ title: 'Baby Shower', description: null, theme: 'storybook', key: 'maple-lantern-otter', payment, items: [] }} />
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining(payment)]));
+  });
 });

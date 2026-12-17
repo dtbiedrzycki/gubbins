@@ -706,7 +706,7 @@ describe('PUT /api/lists/:slug', () => {
 
   it('the owner edits the list, and guests see the new title', async () => {
     const list = await createList();
-    const response = await edit(list.slug, await ownerOn(list), { title: 'Welcome Baby', description: 'Thank you!', theme: 'storybook' });
+    const response = await edit(list.slug, await ownerOn(list), { title: 'Welcome Baby', description: 'Thank you!', venmoHandle: null, zelleHandle: null, theme: 'storybook' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ ok: true });
 
@@ -716,14 +716,14 @@ describe('PUT /api/lists/:slug', () => {
 
   it('answers 400 for an unknown style', async () => {
     const list = await createList();
-    const response = await edit(list.slug, await ownerOn(list), { title: 'Welcome Baby', description: null, theme: 'disco' });
+    const response = await edit(list.slug, await ownerOn(list), { title: 'Welcome Baby', description: null, venmoHandle: null, zelleHandle: null, theme: 'disco' });
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ message: 'Invalid request' });
   });
 
   it('answers a guest session without the owner cookie with the generic 404', async () => {
     const list = await createList();
-    const response = await edit(list.slug, await guestOn(list), { title: 'Welcome Baby', description: null, theme: 'storybook' });
+    const response = await edit(list.slug, await guestOn(list), { title: 'Welcome Baby', description: null, venmoHandle: null, zelleHandle: null, theme: 'storybook' });
     expect(response.statusCode).toBe(404);
     expect(response.json()).toEqual({ message: 'Not found' });
   });
