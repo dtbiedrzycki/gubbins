@@ -10,7 +10,7 @@ import { EditListDetailsForm } from './EditListDetailsForm';
 function renderForm(props: Partial<Parameters<typeof EditListDetailsForm>[0]> = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <EditListDetailsForm slug="abc123" title="Baby Shower" description="Ship to Elm Row" theme="storybook" payment={{ venmoHandle: '@maya', zelleHandle: null }} onDone={() => {}} onUnauthorized={() => {}} {...props} />
+      <EditListDetailsForm slug="abc123" title="Baby Shower" description="Ship to Elm Row" theme="storybook" payment={{ venmoHandle: 'my-venmo', zelleHandle: null }} onDone={() => {}} onUnauthorized={() => {}} {...props} />
     </QueryClientProvider>,
   );
 }
@@ -38,30 +38,35 @@ describe('EditListDetailsForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ title: 'Shower', description: null, venmoHandle: '@maya', zelleHandle: null, theme: 'storybook' }]);
+    expect(bodies).toEqual([{ title: 'Shower', description: null, venmoHandle: 'my-venmo', zelleHandle: null, theme: 'storybook' }]);
   });
 
-  it("starts with the list's handles and sends them trimmed, with null for one cleared to blank", async () => {
+  it("starts with the list's payment handles", () => {
+    renderForm({ payment: { venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' } });
+
+    expect(screen.getByLabelText('Venmo username')).toHaveValue('my-venmo');
+    expect(screen.getByLabelText('Zelle email or US phone')).toHaveValue('me@example.com');
+  });
+
+  it.each([
+    ['both payment handles trimmed', '  @new-venmo  ', '  new@example.com  ', { venmoHandle: '@new-venmo', zelleHandle: 'new@example.com' }],
+    ['null for payment handles cleared to blank', '   ', '   ', { venmoHandle: null, zelleHandle: null }],
+  ])('sends %s', async (_what, venmo, zelle, sent) => {
     const bodies: unknown[] = [];
     server.use(http.put('/api/lists/:slug', async ({ request }) => {
       bodies.push(await request.json());
       return HttpResponse.json({ ok: true });
     }));
-    const onDone = vi.fn();
     const user = userEvent.setup();
-    renderForm({ payment: { venmoHandle: '@maya', zelleHandle: 'maya@example.com' }, onDone });
-
-    expect(screen.getByLabelText('Venmo username')).toHaveValue('@maya');
-    expect(screen.getByLabelText('Zelle email or US phone')).toHaveValue('maya@example.com');
+    renderForm({ payment: { venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' } });
 
     await user.clear(screen.getByLabelText('Venmo username'));
-    await user.type(screen.getByLabelText('Venmo username'), '  @maya-new  ');
+    await user.type(screen.getByLabelText('Venmo username'), venmo);
     await user.clear(screen.getByLabelText('Zelle email or US phone'));
-    await user.type(screen.getByLabelText('Zelle email or US phone'), '   ');
+    await user.type(screen.getByLabelText('Zelle email or US phone'), zelle);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ title: 'Baby Shower', description: 'Ship to Elm Row', venmoHandle: '@maya-new', zelleHandle: null, theme: 'storybook' }]);
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining(sent)]));
   });
 
   it('describes both handle fields with the group-gift hint', () => {
@@ -86,7 +91,7 @@ describe('EditListDetailsForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(bodies).toEqual([{ title: 'Baby Shower', description: 'Ship to Elm Row', venmoHandle: '@maya', zelleHandle: null, theme: 'storybook' }]);
+    expect(bodies).toEqual([{ title: 'Baby Shower', description: 'Ship to Elm Row', venmoHandle: 'my-venmo', zelleHandle: null, theme: 'storybook' }]);
   });
 
   it('returns to the token gate when the save answers 404', async () => {
