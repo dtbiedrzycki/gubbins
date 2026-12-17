@@ -239,6 +239,9 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
         return (await fx.wishlists.findById(LIST_C, NOW))!;
       };
 
+      const insertWithBothHandles = () => fx.wishlists.insert(aWishlist().withId(LIST_C).withSlug('list-c')
+        .withPaymentHandles({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }).asOf(NOW).build());
+
       it('saves a handle changed only in capitals in place, under the same row id', async () => {
         const wishlist = await withVenmo();
         const row = wishlist.paymentMethods.venmo?.id.value;
@@ -250,8 +253,7 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
       });
 
       it('leaves both handles and their row ids as they were when neither changed', async () => {
-        await fx.wishlists.insert(aWishlist().withId(LIST_C).withSlug('list-c')
-          .withPaymentHandles({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }).asOf(NOW).build());
+        await insertWithBothHandles();
         const wishlist = (await fx.wishlists.findById(LIST_C, NOW))!;
         const before = wishlist.paymentMethods;
         wishlist.changePaymentMethods({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' }, ids);
@@ -269,12 +271,17 @@ export function describeWishlistRepositoryContract(adapter: string, factory: Per
         expect([zelle?.id.value, zelle?.payment.handle]).toEqual([NEW_ROW, 'me@example.com']);
       });
 
-      it('saves a cleared handle as none', async () => {
-        const wishlist = await withVenmo();
-        wishlist.changePaymentMethods({ venmoHandle: null, zelleHandle: null }, ids);
+      it.each([
+        ['Venmo', { venmoHandle: null, zelleHandle: 'me@example.com' }],
+        ['Zelle', { venmoHandle: 'my-venmo', zelleHandle: null }],
+      ])('saves a cleared %s handle as none and leaves the other', async (_method, left) => {
+        await insertWithBothHandles();
+        const wishlist = (await fx.wishlists.findById(LIST_C, NOW))!;
+        wishlist.changePaymentMethods(left, ids);
         await fx.wishlists.save(wishlist);
 
-        expect((await fx.wishlists.findById(LIST_C, NOW))?.paymentMethods.venmo).toBeNull();
+        const saved = (await fx.wishlists.findById(LIST_C, NOW))!.paymentMethods;
+        expect({ venmoHandle: saved.venmoHandle, zelleHandle: saved.zelleHandle }).toEqual(left);
       });
     });
 
