@@ -26,7 +26,7 @@ export default function PrivacyPage() {
           closes. Your browser also remembers, on this device only, the gifter names you last gave, whether you
           last chose Venmo or Zelle, whether you dismissed “How claiming a gift works”, whether you
           last chose to show list descriptions in full, and, for up to 24 hours, the amount, message, method and handle of a
-          chip-in you haven’t yet finished or cancelled. None of this leaves your device except the cookies, which
+          chip-in you haven’t yet finished or cancelled, or that couldn’t be recorded. None of this leaves your device except the cookies, which
           go only to this site.
         </p>
       </section>

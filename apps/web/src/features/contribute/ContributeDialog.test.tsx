@@ -536,6 +536,20 @@ describe('ContributeDialog', () => {
       expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     });
 
+    it('keeps the draft when the guest cancels after "I\'ve sent it" got no answer', async () => {
+      server.use(http.post('/api/lists/:slug/items/:itemId/contributions', () => HttpResponse.error()));
+      const user = userEvent.setup();
+      const { props } = renderDialog({ draft });
+      await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
+      await user.click(screen.getByRole('button', { name: "I've sent it" }));
+      await vi.waitFor(() => expect(screen.getByRole('alert')).not.toBeEmptyDOMElement());
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(props.onClose).toHaveBeenCalled();
+      expect(stored()).toMatchObject({ idempotencyKey: 'saved-key', payment: { method: 'venmo', handle: 'my-venmo' } });
+    });
+
     it('clears the draft once the pledge is recorded', async () => {
       pledgeEndpoint();
       const user = userEvent.setup();
