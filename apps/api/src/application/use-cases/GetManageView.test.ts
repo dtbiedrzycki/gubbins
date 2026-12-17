@@ -17,7 +17,7 @@ const OWNER = { guestSession: null, owner: true };
 async function setup() {
   const persistence = inMemoryPersistence();
   const clock = new FixedClock(T0);
-  const wishlist = aWishlist().withId(WISHLIST_ID).withKey('the-key').withPaymentHandles({ venmoHandle: 'my-venmo' })
+  const wishlist = aWishlist().withId(WISHLIST_ID).withKey('the-key').withPaymentHandles({ venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' })
     .withItem({ id: ITEM_ID, title: 'Stroller' }).withItem({ id: OTHER_ITEM_ID, title: 'Toaster', quantity: 2 }).build();
   wishlist.addItem({ type: 'group', title: 'Pram', priceMinor: 50_000 }, { generateEntityId: () => GROUP_ITEM_ID });
   wishlist.changeTheme('groovy');
@@ -37,7 +37,7 @@ describe('GetManageView', () => {
     const shown = await (await setup()).execute({ wishlistId: WISHLIST_ID }, OWNER);
 
     expect(shown).toEqual({
-      title: 'Baby Shower', description: null, theme: 'groovy', key: 'the-key', payment: { venmoHandle: 'my-venmo', zelleHandle: null },
+      title: 'Baby Shower', description: null, theme: 'groovy', key: 'the-key', payment: { venmoHandle: 'my-venmo', zelleHandle: 'me@example.com' },
       items: [
         { id: GROUP_ITEM_ID, type: 'group', title: 'Pram', quantity: 1, priceMinor: 50_000, url: null, description: null, deletable: false, committedUnits: 0, purchasedUnits: 0, pledgedMinor: 2_500 },
         { id: ITEM_ID, type: 'single', title: 'Stroller', quantity: 1, priceMinor: null, url: null, description: null, deletable: true, committedUnits: 0, purchasedUnits: 0, pledgedMinor: null },
