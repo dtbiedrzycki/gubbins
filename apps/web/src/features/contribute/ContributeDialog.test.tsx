@@ -536,8 +536,11 @@ describe('ContributeDialog', () => {
       expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     });
 
-    it('keeps the draft when the guest cancels after "I\'ve sent it" got no answer', async () => {
-      server.use(http.post('/api/lists/:slug/items/:itemId/contributions', () => HttpResponse.error()));
+    it.each([
+      ['got no answer', () => HttpResponse.error()],
+      ['was refused', () => HttpResponse.json({ code: 'amount_out_of_range', message: 'Try a smaller amount.' }, { status: 409 })],
+    ])('keeps the draft when the guest cancels after "I\'ve sent it" %s', async (_outcome, answer) => {
+      server.use(http.post('/api/lists/:slug/items/:itemId/contributions', answer));
       const user = userEvent.setup();
       const { props } = renderDialog({ draft });
       await user.type(screen.getByLabelText('Gifter name(s)'), 'Amara');
@@ -548,6 +551,15 @@ describe('ContributeDialog', () => {
 
       expect(props.onClose).toHaveBeenCalled();
       expect(stored()).toMatchObject({ idempotencyKey: 'saved-key', payment: { method: 'venmo', handle: 'my-venmo' } });
+    });
+
+    it('keeps an earlier chip-in\'s draft when a new one is cancelled before the pay step', async () => {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      const user = userEvent.setup();
+      renderDialog({ itemId: 'item-2' });
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(stored()).toEqual(draft);
     });
 
     it('clears the draft once the pledge is recorded', async () => {

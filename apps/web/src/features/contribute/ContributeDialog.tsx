@@ -92,7 +92,8 @@ export function ContributeDialog({ slug, itemId, itemTitle, remainingMinor, paym
 
   function cancel() {
     // After a failed send the payment may be unrecorded, so the next visit offers the chip-in again, under the same key.
-    if (!sent) clearDraft(slug);
+    // Before the pay step this dialog has saved nothing, so a stored draft is an earlier chip-in's.
+    if (step === 'pay' && !sent) clearDraft(slug);
     onClose();
   }
 
