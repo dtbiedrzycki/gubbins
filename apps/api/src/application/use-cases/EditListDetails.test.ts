@@ -11,11 +11,11 @@ const NOW = new Date('2026-01-01T00:00:00Z');
 
 async function makeUseCase() {
   const { wishlists, unitOfWork } = inMemoryPersistence();
-  await wishlists.insert(aWishlist().withId(WISHLIST_ID).build());
+  await wishlists.insert(aWishlist().withId(WISHLIST_ID).withPaymentHandles({ venmoHandle: 'old-venmo', zelleHandle: 'old@example.com' }).build());
   return { useCase: new EditListDetails(unitOfWork, new SequentialTokenGenerator(), new FixedClock(NOW)), wishlists };
 }
 
-const input = { wishlistId: WISHLIST_ID, title: 'New title', description: 'New note', venmoHandle: 'new-venmo', zelleHandle: null, theme: 'groovy' };
+const input = { wishlistId: WISHLIST_ID, title: 'New title', description: 'New note', venmoHandle: 'new-venmo', zelleHandle: 'new@example.com', theme: 'groovy' };
 
 describe('EditListDetails', () => {
   it("saves the owner's edit", async () => {
@@ -25,7 +25,7 @@ describe('EditListDetails', () => {
 
     const loaded = await wishlists.findById(WISHLIST_ID, NOW);
     expect([loaded?.title, loaded?.description, loaded?.theme]).toEqual(['New title', 'New note', 'groovy']);
-    expect(loaded?.paymentMethods.venmoHandle).toBe('new-venmo');
+    expect([loaded?.paymentMethods.venmoHandle, loaded?.paymentMethods.zelleHandle]).toEqual(['new-venmo', 'new@example.com']);
   });
 
   it('treats a caller who is not the owner as no list', async () => {
