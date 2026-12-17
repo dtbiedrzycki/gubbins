@@ -907,6 +907,24 @@
                     "key": {
                       "type": "string"
                     },
+                    "payment": {
+                      "type": "object",
+                      "properties": {
+                        "venmoHandle": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "zelleHandle": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "venmoHandle",
+                        "zelleHandle"
+                      ],
+                      "additionalProperties": false
+                    },
                     "items": {
                       "type": "array",
                       "items": {
@@ -987,6 +1005,7 @@
                     "description",
                     "theme",
                     "key",
+                    "payment",
                     "items"
                   ],
                   "additionalProperties": false

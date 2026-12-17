@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listThemeSchema } from './listView.js';
+import { listThemeSchema, paymentHandlesSchema } from './listView.js';
 
 export const manageItemSchema = z.object({
   id: z.string(),
@@ -24,6 +24,7 @@ export const manageViewResponseSchema = z.object({
   theme: listThemeSchema,
   /** The guest key, shown to the owner so they can share it. */
   key: z.string(),
+  payment: paymentHandlesSchema,
   items: z.array(manageItemSchema),
 });
 export type ManageViewResponse = z.infer<typeof manageViewResponseSchema>;

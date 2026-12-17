@@ -6,6 +6,7 @@ import type { HoldPolicy } from '../HoldPolicy.js';
 import type { Clock } from '../ports/Clock.js';
 import type { UnitOfWork } from '../ports/UnitOfWork.js';
 import { toHoldView, type HoldView } from '../views/HoldView.js';
+import { toPaymentHandlesView, type PaymentHandlesView } from '../views/PaymentHandlesView.js';
 
 export interface ListView {
   title: string;
@@ -16,7 +17,7 @@ export interface ListView {
     /** Sum of pledges for a group gift; null for a single. */
     pledgedMinor: number | null;
   }[];
-  payment: { venmoHandle: string | null; zelleHandle: string | null };
+  payment: PaymentHandlesView;
   /** This session's holds on the list, oldest expiry first. */
   myHolds: HoldView[];
   /** This session's pledges on the list's group gifts, newest first. */
@@ -53,7 +54,7 @@ export class GetListView {
           availableUnits: wishlist.availableUnitsOf(i.id.value), url: i.url, description: i.description, priceMinor: i.priceMinor,
           pledgedMinor: i.type === 'group' ? i.pledgedTotal().amountMinor : null,
         })),
-        payment: { venmoHandle: wishlist.paymentMethods.venmoHandle, zelleHandle: wishlist.paymentMethods.zelleHandle },
+        payment: toPaymentHandlesView(wishlist.paymentMethods),
         // Released holds and undone buys were the guest's own choice and need no follow-up;
         // expired ones stay, since an expired hold can still be purchased while a unit is free.
         myHolds: mine

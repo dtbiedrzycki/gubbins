@@ -741,6 +741,10 @@ export interface operations {
                         /** @enum {string} */
                         theme: "storybook" | "groovy";
                         key: string;
+                        payment: {
+                            venmoHandle: string | null;
+                            zelleHandle: string | null;
+                        };
                         items: {
                             id: string;
                             /** @enum {string} */
